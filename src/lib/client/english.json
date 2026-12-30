@@ -1,4 +1,13 @@
 {
+  "История чтения": "Reading history",
+  "До конца главы ≈ {0} мин": "≈ {0} min left in this chapter",
+  "До конца книги ≈ {0} мин": "≈ {0} min left in this book",
+  "Оценка времени появится после трёх перелистываний в темпе чтения.": "Turn three pages at your reading pace to see a time estimate.",
+  "Недавние страницы": "Recent pages",
+  "Недавние заметки": "Recent notes",
+  "В этой книге пока нет заметок.": "No notes in this book yet.",
+  "Назад по истории": "Go back",
+  "Вперёд по истории": "Go forward",
   "Форматы книги": "Book formats",
   "Сначала отсоедините форматы.": "Detach the formats first.",
   "Откройте источник и импортируйте файл вручную.": "Open the source and import the file manually.",

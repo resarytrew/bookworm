@@ -33,7 +33,7 @@ function preferences(key: string): Position {
   return { zoom: 1, top: 0, left: 0, page: 0 };
 }
 
-export default function SinglePage({ store, bookKey, page, onPage, onClose, tools, toolbar,
+export default function SinglePage({ historyButton, store, bookKey, page, onPage, onClose, tools, toolbar,
   onTool, onStep, editor, onCancelNote, children }: {
   store: PageStore;
   bookKey: string;
@@ -41,6 +41,7 @@ export default function SinglePage({ store, bookKey, page, onPage, onClose, tool
   onPage: (n: number) => void;
   onClose: () => void;
   tools: SheetTools;
+  historyButton: ReactNode;
   toolbar: ReactNode;
   onTool: (tool: Tool) => void;
   onStep: (redo: boolean) => void;
@@ -152,7 +153,7 @@ export default function SinglePage({ store, bookKey, page, onPage, onClose, tool
     }}
     className="m-auto h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[#211d19] text-[#f4ecdc] backdrop:bg-black">
     <div inert={!!editor} className={`flex h-full flex-col ${visible ? "max-[959px]:pb-16" : ""}`}>
-      {visible && <header className="flex h-12 shrink-0 items-center justify-between px-2 text-sm tabular-nums min-[960px]:h-14 max-sm:px-0 max-sm:[&_.icon-btn]:w-[9vw]">
+      {visible && <header className="flex h-12 shrink-0 items-center justify-between px-2 text-sm tabular-nums min-[960px]:h-14 max-sm:px-0 max-sm:[&_.icon-btn]:w-[8vw] max-sm:text-xs">
         <button className="icon-btn gap-2 sm:w-auto sm:px-3" aria-label={tr("Вернуться к развороту (Esc)")}
           title={tr("Вернуться к развороту (Esc)")} onClick={onClose}>
           <BookOpen size={18}/><span className="hidden sm:inline">{tr("Вернуться к книге")}</span>
@@ -172,6 +173,7 @@ export default function SinglePage({ store, bookKey, page, onPage, onClose, tool
           {toolbar}
         </div>
         <div className="flex">
+          {historyButton}
           <PanelsButton visible onToggle={toggle} />
           <FullscreenButton />
         </div>
@@ -180,6 +182,7 @@ export default function SinglePage({ store, bookKey, page, onPage, onClose, tool
         <div ref={viewport} tabIndex={0} className="thin-scroll h-full overflow-auto overscroll-contain outline-none [overflow-anchor:none]">
           <FocusSheet key={page} store={store} page={page} zoom={zoom} tools={tools} onTap={toggle} onTurn={turn}/>
         </div>
+        {initial.page === page && initial.top > 0 && <div aria-hidden="true" className="resume-line pointer-events-none absolute inset-x-0 top-[30%]" />}
         {visible && <BookTabs annotations={tools.marks} page={page} onJump={mark => {
           if (page === mark.page) reveal(mark);
           else {

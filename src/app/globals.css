@@ -143,3 +143,19 @@ input[type="range"] {
   animation: none !important;
   transition: none !important;
 }
+
+.resume-line {
+  height: 1.5em;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, #f5cb7055 20% 80%, transparent);
+  animation: resume-line 2.6s ease-out both;
+}
+.resume-block { animation: resume-block 2.6s ease-out both; }
+@keyframes resume-line {
+  0%, 45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes resume-block {
+  0%, 45% { background-color: #e5b74a42; }
+  100% { background-color: transparent; }
+}

@@ -1,3 +1,4 @@
+import { ReadingTrail } from "../src/lib/client/readingTrail.ts";
 import { resolveWrite, revise, versionOf } from "../src/lib/client/conflicts.ts";
 import { readablePdfWords, textAnchor } from "../src/lib/client/pdf.ts";
 import test from "node:test";
@@ -412,4 +413,48 @@ test("a rejected queued deletion schedules reconciliation after overlay removal"
   queue.add({ key: marks[1].id, value: revise(marks[1], null), bases: [marks[1].createdAt] });
   await tick();
   assert.deepEqual(results, [[false, "rejected"]]);
+});
+
+test("page history survives reload, branches after back and keeps recent pages unique", () => {
+  const trail = new ReadingTrail(500, 1, null);
+  for (const page of [2, 3, 12, 3]) trail.visit(page);
+  assert.deepEqual(trail.recent, [3, 12, 2, 1]);
+  assert.equal(trail.move(-1), 12);
+  const restored = new ReadingTrail(500, 12, JSON.stringify(trail));
+  assert.equal(restored.move(1), 3);
+  restored.move(-1);
+  restored.visit(8);
+  assert.equal(restored.move(1), undefined);
+  assert.equal(restored.move(-1), 12);
+  for (let n = 30; n < 150; n++) restored.visit(n);
+  assert.equal(restored.pages.length, 60);
+  assert.equal(restored.recent.length, 10);
+  assert.equal(restored.current, 149);
+});
+
+test("pace is per page and ignores jumps, quick flips and long pauses", () => {
+  const trail = new ReadingTrail(20, 5, null);
+  trail.sample(1, 1);
+  trail.sample(25, 4);
+  trail.sample(301, 1);
+  trail.sample(30, 1);
+  trail.sample(60, 2);
+  assert.equal(trail.minutes(20), null);
+  trail.sample(180, 1);
+  assert.equal(trail.minutes(20), 8);
+  assert.equal(trail.minutes(9), 3);
+  assert.equal(new ReadingTrail(20, 5, JSON.stringify(trail)).minutes(20), 8);
+});
+
+test("a synced page takes precedence over local resume and broken storage is ignored", () => {
+  const trail = new ReadingTrail(20, 5, null);
+  trail.visit(5, "text");
+  trail.setAnchor({ page: 5, block: 4, fraction: .35 });
+  const saved = JSON.stringify(trail);
+  assert.deepEqual(new ReadingTrail(20, 5, saved).anchor, trail.anchor);
+  assert.equal(new ReadingTrail(20, 5, saved).view, "text");
+  assert.equal(new ReadingTrail(20, 9, saved).view, "book");
+  assert.equal(new ReadingTrail(20, 9, saved).current, 9);
+  assert.deepEqual(new ReadingTrail(20, 7, "{").pages, [7]);
+  assert.deepEqual(new ReadingTrail(20, 7, '{"count":20,"pages":[0,90],"cursor":0}').pages, [7]);
 });

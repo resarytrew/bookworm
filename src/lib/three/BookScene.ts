@@ -419,6 +419,19 @@ export class BookScene {
     this.zoomPivot = hit ? { point: hit.point, ndc } : undefined;
   }
 
+  get closing() { return this.openTarget === 0; }
+
+  viewport() {
+    return this.zoomTarget > 1 ? { zoom: this.zoomTarget, x: this.panTarget.x, y: this.panTarget.y } : undefined;
+  }
+
+  restoreViewport(camera: { zoom: number; x: number; y: number }) {
+    this.zoomPivot = undefined;
+    this.zoom = this.zoomTarget = camera.zoom;
+    this.panTarget.set(clamp(camera.x, -1, 1), clamp(camera.y, -this.PH / 2, this.PH / 2));
+    this.pan.copy(this.panTarget);
+  }
+
   zoomBy(f: number) {
     if (this.marking()) return;
     this.leaveCorner();

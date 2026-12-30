@@ -20,6 +20,8 @@ A new library uses a library-specific HMAC identifier. Older libraries send the 
 
 ## On your device
 
+Reading history stores up to 60 page visits, the reading view, position and up to 30 timing samples per book in unencrypted browser storage. Tab-only profiles use session storage for this history. The history contains no note text or quotations. It stays out of sync and library archives. The current page and annotations still follow your sync settings.
+
 Local files, metadata, folder permissions, sources and preferences use browser storage. The basic local library has no separate Bookworm password. Linked profiles encrypt device snapshots. A saved code, a device link or access to scripts on the same origin can expose data. Use the tab-only option on shared devices and lock the profile when finished. Browser session restore may restore tabs. Keep the code separate from your device.
 
 Pausing stops sync for this installation. A request already sent cannot be recalled. Other devices have their own permissions. Locking removes the selected saved credential and leaves local copies. Neither action revokes a leaked code. Change it from a trusted device.

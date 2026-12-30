@@ -13,6 +13,18 @@
 
 ![The Art of Slow Reading selected on the illuminated bookshelf](images/library.png)
 
+## Resume reading
+
+Open the same book again in this browser to resume. In text view, Bookworm remembers the paragraph near the upper third of the screen and your position within it. In single-page view it restores the zoom and scroll position. In the 3D book it restores the zoom and pan. A brief highlight helps you find your place when motion is enabled. A link to a specific page or a different page received from sync takes precedence.
+
+Select **Reading history** (the clock with a curved arrow) beside the progress slider in the 3D book or in the toolbar in text and single-page views.
+
+- Use **Go back** and **Go forward** to retrace your steps. Visiting a different page after going back starts a new branch. **R** still returns directly to your reading position after a jump in the 3D book.
+- Select one of the ten most recent pages or five newest notes. Selecting a note opens its location in the 3D book.
+- After three regular forward turns, the panel estimates the time left in the book and, when the outline provides a chapter, in that chapter. It uses the median time per page for up to 30 recent turns in this book. Fast flips, jumps, turns longer than five minutes and time in a hidden tab do not count. The estimate includes the current page.
+
+The history and reading pace stay in this browser. If you keep your library code in one tab, its reading history lasts only for that tab.
+
 ## Browse the shelf
 
 - Browse the shelf with the arrow keys, scroll wheel or a swipe. Select a spine to bring the book forward, then click its cover or press **Enter** to open it. Switch to **List view** to scan titles and reading progress.

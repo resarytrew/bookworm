@@ -260,6 +260,49 @@ async function check(ext, buffer) {
     await focus.getByRole("button", { name: "Заметка на стр. 3 · Исправлено" }).click();
     await focus.getByText(/^3 \/ /).waitFor();
     console.log("Focus notes, controls, reduced motion, zoom and scroll recovery OK");
+    const history = page.getByRole("dialog", { name: "История чтения" });
+    const openHistory = () => page.getByRole("button", { name: "История чтения" }).click();
+    await page.reload();
+    await focus.getByText(/^3 \/ /).waitFor();
+    await openHistory();
+    await history.getByText("Назад по истории · 2").click();
+    await focus.getByText(/^2 \/ /).waitFor();
+    await openHistory();
+    await history.getByText("Вперёд по истории · 3").click();
+    await focus.getByText(/^3 \/ /).waitFor();
+    await openHistory();
+    await history.getByText("Исправлено").click();
+    await focus.waitFor({ state: "hidden" });
+    await page.keyboard.press("t");
+    const article = page.locator("article");
+    await article.locator("[data-block]").first().waitFor();
+    const anchor = () => article.evaluate(el => {
+      const block = el.querySelector('[data-page="3"] [data-block]');
+      return block.getBoundingClientRect().top;
+    });
+    await article.evaluate(el => { el.parentElement.scrollTop = 180; });
+    await page.waitForFunction(() => Object.keys(localStorage).some(k =>
+      k.startsWith("bookworm.trail.") && JSON.parse(localStorage[k]).anchor?.page === 3));
+    const before = await anchor();
+    await page.reload();
+    await article.locator(".resume-block").waitFor();
+    assert.ok(Math.abs(await anchor() - before) <= 2);
+    await page.keyboard.press("t");
+    await ready();
+    await page.keyboard.press("Equal");
+    await page.reload();
+    await ready();
+    // A second save from the live camera must preserve the restored zoom.
+    await page.keyboard.press("Equal");
+    await page.waitForFunction(() => Object.keys(localStorage).some(k =>
+      k.startsWith("bookworm.trail.") && JSON.parse(localStorage[k]).camera?.zoom > 1.6));
+    await page.keyboard.press("0");
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openHistory();
+    await history.getByText("Недавние страницы").waitFor();
+    await page.keyboard.press("Escape");
+    await history.waitFor({ state: "hidden" });
+    console.log("Focus, zoom and paragraph resume, history and recent notes OK");
   }
   if (ext === "pdf") {
     await page.keyboard.press("b");

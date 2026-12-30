@@ -44,6 +44,8 @@ import { useSettings } from "@/lib/client/useSettings";
 import type { BookScene, Tool } from "@/lib/three/BookScene";
 import type { Annotation, BookMeta } from "@/lib/types";
 import { INK_COLORS, MARK_COLORS, NoteEditor, type NoteDraft } from "./Popovers";
+import ReadingHistory, { HistoryButton, loadTrail, useReadingTrail } from "./ReadingHistory";
+import type { ReadingTrail } from "@/lib/client/readingTrail";
 import ReadingMode from "./ReadingMode";
 import NoteHistory from "../NoteHistory";
 import SinglePage from "./SinglePage";
@@ -129,6 +131,12 @@ export default function Reader({ id }: { id: string }) {
   const digest = useRef("");
   const position = useRef(1);
   const notes = useAnnotations(outbox);
+  const [trail, setTrail] = useState<ReadingTrail | null>(null);
+  const [resumeZoom, setResumeZoom] = useState(false);
+  const [textVersion, setTextVersion] = useState(0);
+  const { open: historyOpen, setOpen: showHistory, skip } = useReadingTrail(id, trail, scene, page,
+    reading ? "text" : sheetOpen ? "sheet" : "book",
+    !!(mapOpen || side || peek || note || showSettings || historyNote || scrub !== null), leaving);
   const { create, update: commit, step, snapshot } = notes;
 
   const settingsRef = useRef<Prefs>(settings);
@@ -206,7 +214,10 @@ export default function Reader({ id }: { id: string }) {
           onJump: target => {
             if (dead || !engine) return;
             const from = engine.currentPage;
-            if (target !== from) setReturnTo(old => old === target ? null : old ?? from);
+            if (target !== from) {
+              skip();
+              setReturnTo(old => old === target ? null : old ?? from);
+            }
             setUi(true);
             engine.goTo(target);
             setPage(target);
@@ -224,12 +235,26 @@ export default function Reader({ id }: { id: string }) {
       scene.current = engine;
       snapshot()(overlay(data.annotations, edits));
       const requested = Number(location.hash.match(/^#page=(\d+)$/)?.[1]);
+      const resume = loadTrail(id, pages.count, data.book.lastPage);
       if (Number.isInteger(requested) && requested >= 1 && requested <= pages.count) {
         if (requested !== data.book.lastPage) setReturnTo(data.book.lastPage);
         engine.goTo(requested);
         setPage(requested);
         history.replaceState(history.state, "", location.pathname + location.search);
-      } else setPage(data.book.lastPage);
+      } else {
+        setPage(data.book.lastPage);
+        setReading(resume.view === "text");
+        setSheetOpen(resume.view === "sheet");
+        if (resume.view === "book" && resume.camera) {
+          engine.restoreViewport(resume.camera);
+          setResumeZoom(true);
+        } else if (resume.view === "book" && data.book.lastPage > 1 && !settingsRef.current.reducedMotion) {
+          const n = data.book.lastPage;
+          pages.setFlash({ page: n, rects: [[n % 2 ? .974 : .012, .08, .014, .84]] });
+          flashTimer.current = setTimeout(() => pages?.setFlash(null), 3000);
+        }
+      }
+      setTrail(resume);
       setStore(pages);
       void bookOutline(doc).then((o) => !dead && setOutline(o));
       if (!remoteLibrary() || !data.book.lastOpenedAt)
@@ -242,7 +267,7 @@ export default function Reader({ id }: { id: string }) {
       if (pages) releaseReader(pages);
       clearTimeout(flashTimer.current);
     };
-  }, [id, snapshot]);
+  }, [id, snapshot, skip]);
 
   useEffect(() => { store?.refreshEndpaper(); }, [store, tr]);
   useLayoutEffect(() => scene.current?.setReading(reading || sheetOpen), [reading, sheetOpen, store]);
@@ -331,7 +356,7 @@ export default function Reader({ id }: { id: string }) {
     };
   }, [id, store, snapshot, tr]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!store || position.current === page) return;
     position.current = page;
     outbox.current!.add({ key: "page", value: page, at: new Date().toISOString() });
@@ -365,7 +390,10 @@ export default function Reader({ id }: { id: string }) {
       const s = scene.current;
       if (!s || !store) return;
       const from = page;
-      if (target !== from) setReturnTo(old => old === target ? null : old ?? from);
+      if (target !== from) {
+        skip();
+        setReturnTo(old => old === target ? null : old ?? from);
+      }
       s.goTo(target);
       setPage(target);
       if (rects?.length) {
@@ -375,7 +403,7 @@ export default function Reader({ id }: { id: string }) {
       }
       if (window.innerWidth < 700) setSide(null);
     },
-    [store, page],
+    [store, page, skip],
   );
 
   const marksHere = notes.list.filter(
@@ -407,9 +435,12 @@ export default function Reader({ id }: { id: string }) {
     setLeaving(true);
     setSide(null);
     setShowSettings(false);
-    if (scene.current) scene.current.close(() => navigate(router, "/"));
+    if (scene.current) {
+      trail?.setCamera(scene.current.viewport());
+      scene.current.close(() => navigate(router, "/"));
+    }
     else navigate(router, "/");
-  }, [router]);
+  }, [router, trail]);
 
   const zoomCycle = () => scene.current?.zoomBy(1.4);
 
@@ -610,6 +641,7 @@ export default function Reader({ id }: { id: string }) {
   );
 
   const left = spread * 2;
+  const historyButton = <HistoryButton onClick={() => showHistory(true)} />;
   const mapButton = (
     <button className="icon-btn" title={tr("Карта книги (M)")} aria-label={tr("Карта книги")}
       aria-haspopup="dialog" onClick={() => setMapOpen(true)}>
@@ -632,6 +664,9 @@ export default function Reader({ id }: { id: string }) {
   return (
     <main data-reduced-motion={!!settings.reducedMotion} className="fixed inset-0 select-none overflow-hidden bg-[#482a19]">
       <div ref={host} className="absolute inset-0" />
+      {resumeZoom && !settings.reducedMotion && !reading && !sheetOpen &&
+        <div aria-hidden="true" onAnimationEnd={() => setResumeZoom(false)}
+          className="resume-line pointer-events-none absolute inset-x-1/4 top-1/2" />}
 
       {!store && (
         <div className="library-room absolute inset-0 isolate" data-lit="true"
@@ -717,6 +752,7 @@ export default function Reader({ id }: { id: string }) {
             {!sheetOpen && toolPalette}
             <div className="flex w-[min(520px,92vw)] items-center gap-2 text-xs text-white/75">
               {mapButton}
+              {!reading && !sheetOpen && historyButton}
               <input
                 type="range"
                 className="opacity-60 hover:opacity-100"
@@ -753,7 +789,7 @@ export default function Reader({ id }: { id: string }) {
           </div>
 
           {sheetOpen && (
-            <SinglePage store={store} bookKey={book.sha256 || id} page={page} onPage={setPage}
+            <SinglePage historyButton={historyButton} store={store} bookKey={book.sha256 || id} page={page} onPage={setPage}
               tools={{ tool, color: colors[tool], width, haptics: settings.haptics, marks: notes.list,
                 onCreate: createMark, onErase: aid => commit(aid, null), onNote: setNote }}
               toolbar={<>
@@ -771,7 +807,9 @@ export default function Reader({ id }: { id: string }) {
           )}
           {reading && (
             <ReadingMode
-              pinButton={<>{pinButton}{mapButton}</>}
+              key={textVersion}
+              trail={trail}
+              pinButton={<>{pinButton}{mapButton}{historyButton}</>}
               store={store}
               start={page}
               settings={settings}
@@ -831,6 +869,23 @@ export default function Reader({ id }: { id: string }) {
               onHistory={setHistoryNote}
             />
           )}
+          {historyOpen && trail && <ReadingHistory trail={trail} notes={notes.list} outline={outline}
+            close={() => showHistory(false)} go={(target, mark) => {
+              showHistory(false);
+              setSide(null);
+              setShowSettings(false);
+              if (mark) {
+                const { x = .5, y = .5 } = mark.data;
+                setReading(false);
+                setSheetOpen(false);
+                scene.current?.zoomBy(0);
+                jump(target, [[x - .03, y - .03, .06, .06]]);
+              } else if (reading || sheetOpen) {
+                skip();
+                setPage(target);
+                if (reading) setTextVersion(n => n + 1);
+              } else jump(target);
+            }} />}
           {mapOpen && <BookMap store={store} current={page} held={held} outline={outline}
             annotations={notes.list} onClose={() => setMapOpen(false)}
             onPin={n => { setMapOpen(false); pin(n); }}
@@ -865,6 +920,8 @@ export default function Reader({ id }: { id: string }) {
           <button
             className="btn-gold !px-4 !py-1.5"
             onClick={() => {
+              setReading(false);
+              setSheetOpen(false);
               jump(remote.page);
               setRemote(null);
             }}

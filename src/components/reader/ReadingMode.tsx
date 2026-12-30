@@ -2,7 +2,8 @@
 
 import { useLanguage } from "@/lib/client/i18n";
 import { Type, X } from "lucide-react";
-import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { ReadingTrail } from "@/lib/client/readingTrail";
+import { ReactNode, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PageStore } from "@/lib/client/pageStore";
 import { findRange, paragraphs, type Word } from "@/lib/client/pdf";
 import { toolTouch } from "@/lib/client/sound";
@@ -127,7 +128,7 @@ function PageText({ n, store, notes, settings }: { n: number; store: PageStore; 
     return range ? [{ a, range }] : [];
   });
   return (
-    <section data-page={n} className="min-h-40">
+    <section data-page={n} data-ready={!!blocks?.length || !!image} className="min-h-40">
       {blocks === null && <p className="animate-pulse opacity-30">{tr("Перепечатываем страницу…")}</p>}
       {blocks?.map((b, i) =>
         b.heading ? (
@@ -159,6 +160,7 @@ function PageText({ n, store, notes, settings }: { n: number; store: PageStore; 
 }
 
 export default function ReadingMode({
+  trail,
   pinButton,
   store,
   start,
@@ -171,6 +173,7 @@ export default function ReadingMode({
 }: {
   store: PageStore;
   start: number;
+  trail: ReadingTrail | null;
   pinButton: React.ReactNode;
   settings: Settings;
   update: (p: Partial<Settings>) => void;
@@ -180,7 +183,9 @@ export default function ReadingMode({
   onHighlight: (page: number, from: number, to: number, color: string) => void;
 }) {
   const { tr } = useLanguage();
-  const [from, setFrom] = useState(start);
+  const [resume] = useState(() => trail?.anchor?.page === start ? trail.anchor : null);
+  const [from, setFrom] = useState(resume ? Math.max(1, start - 1) : start);
+  const restoring = useRef(!!resume);
   const language = useSyncExternalStore(store.scans.subscribe, store.scanLanguage);
   const [to, setTo] = useState(Math.min(store.count, start + 3));
   const [page, setPage] = useState(start);
@@ -201,13 +206,46 @@ export default function ReadingMode({
     return () => document.removeEventListener("selectionchange", change);
   }, [store]);
 
+  // Wait for the asynchronous text or scan above the anchor before measuring.
+  useLayoutEffect(() => {
+    if (!resume) return;
+    const el = scroller.current!;
+    const restore = () => {
+      const section = el.querySelector<HTMLElement>('[data-page="' + resume.page + '"]');
+      if (!section || section.dataset.ready !== "true" ||
+          section.previousElementSibling?.getAttribute("data-ready") === "false") return;
+      const block = section.querySelector<HTMLElement>('[data-block="' + resume.block + '"]') ?? section;
+      const rect = block.getBoundingClientRect();
+      el.scrollTop += rect.top + rect.height * resume.fraction - el.getBoundingClientRect().top - el.clientHeight * .3;
+      restoring.current = false;
+      block.classList.add("resume-block");
+      observer.disconnect();
+    };
+    const observer = new MutationObserver(restore);
+    observer.observe(el, { subtree: true, attributes: true, attributeFilter: ["data-ready"], childList: true });
+    restore();
+    return () => observer.disconnect();
+  }, [resume]);
+
   const scroll = () => {
+    if (restoring.current) return;
     const el = scroller.current!;
     if (el.scrollTop + el.clientHeight > el.scrollHeight - 900) setTo((t) => Math.min(store.count, Math.max(t, from) + (el.querySelector(".animate-pulse") ? 0 : 2)));
     const line = el.getBoundingClientRect().top + el.clientHeight * 0.3;
     for (const s of el.querySelectorAll<HTMLElement>("[data-page]")) {
       const r = s.getBoundingClientRect();
-      if (r.top <= line && r.bottom > line) setPage(Number(s.dataset.page));
+      if (r.top > line || r.bottom <= line || s.dataset.ready !== "true") continue;
+      const n = Number(s.dataset.page);
+      setPage(n);
+      if (trail) {
+        const block = Array.from(s.querySelectorAll<HTMLElement>("[data-block]")).find(b => {
+          const box = b.getBoundingClientRect();
+          return box.top <= line && box.bottom > line;
+        });
+        const box = block?.getBoundingClientRect() ?? r;
+        trail.setAnchor({ page: n, block: block ? Number(block.dataset.block) : -1, fraction: (line - box.top) / box.height });
+      }
+      break;
     }
   };
 
@@ -255,7 +293,7 @@ export default function ReadingMode({
         </article>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-3 max-[420px]:p-1 max-[420px]:[&_.icon-btn]:w-[9vw]">
         <div className="glass pointer-events-auto flex rounded-full">
           <button className="icon-btn" onClick={onClose} aria-label={tr("Вернуться к книге")} title={tr("Вернуться к книге (T)")}>
             <X size={20} />

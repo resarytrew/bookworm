@@ -1,3 +1,4 @@
+import { trailKey } from "./readingTrail";
 import { dismissScan, saveScanNavigation } from "./backgroundScans";
 import type { BookMeta } from "../types";
 import { newRevision } from "./conflicts";
@@ -97,7 +98,11 @@ export const openScanCache = async (id: string, hash: string) =>
 export const listBooks = async () => remoteLibrary() ? (await openDevice()).list() : local.listBooks();
 export async function deleteBook(id: string) {
   dismissScan(id);
-  return remoteLibrary() ? (await openDevice()).remove(id) : local.deleteBook(id);
+  await (remoteLibrary() ? (await openDevice()).remove(id) : local.deleteBook(id));
+  try {
+    localStorage.removeItem(trailKey(id));
+    sessionStorage.removeItem(trailKey(id));
+  } catch { /* Browser storage is optional. */ }
 }
 
 export async function downloadBook(book: BookMeta, progress: (p: number) => void) {
