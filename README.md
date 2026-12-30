@@ -1,8 +1,7 @@
 <h1 align="center"><img src="public/bookworm-192.png" width="32" alt=""> Bookworm</h1>
 
 <p align="center">
-  <strong>A 3D reader for PDF, EPUB, FB2, TXT and CBZ files.</strong><br>
-  Turn pages in your browser, write in the margins and search scanned books offline.
+  <strong>Bookworm is a 3D, offline-first reader for PDF, EPUB, FB2, TXT and CBZ. It runs in your browser and keeps your library on your device by default. You can write notes by hand, search scanned pages with local OCR and optionally sync your reading progress and annotations across devices.</strong>
 </p>
 
 <p align="center">
@@ -20,11 +19,17 @@
 </p>
 
 <p align="center">
+  <strong>In the press</strong><br>
+  <a href="https://www.tomshardware.com/software/applications/open-source-web-app-turns-pdfs-and-epubs-into-3d-books-you-can-leaf-through-in-a-browser-bookworm-supports-annotations-bookmarks-and-encrypted-multi-device-sync">Tom’s&nbsp;Hardware</a>&thinsp;·&thinsp;<a href="https://windowsforum.com/news/bookworm-brings-3d-page-turns-to-pdf-and-epub-reading-with-browser-storage-caveats.458715/?amp=1">Windows&nbsp;Forum</a>&thinsp;·&thinsp;<a href="https://forgepc.co.uk/news/bookworm-open-source-3d-ebook-reader-browser">Forge&nbsp;PC</a>&thinsp;·&thinsp;<a href="https://4pda.to/2026/12/28/464962/onlajn_chitalka_bookworm_prevraschaet_obychnye_elektronnye_knigi_v_tryokhmernye/">4PDA</a>&thinsp;·&thinsp;<a href="https://lockergnome.com/bookworm-3d-browser-book-bending-pages-pull-chain-lamp/">LockerGnome</a><br>
+  <a href="https://www.matricedigitale.it/2026/12/28/bookworm-lettore-ebook-pdf-epub-3d-open-source/">Matrice&nbsp;Digitale</a>&thinsp;·&thinsp;<a href="https://techbytes.app/posts/bookworm-is-a-3d-pdf-reader/">Tech&nbsp;Bytes</a>&thinsp;·&thinsp;<a href="https://gadgetsnow.indiatimes.com/tech-news/bookworm-turns-pdfs-and-epubs-into-3d-books-inside-a-web-browser/articleshow/137105420.cms">Gadgets&nbsp;Now</a>&thinsp;·&thinsp;<a href="https://xerj.org/science/bookworm-3d-pdf-reader">XERJ</a>
+</p>
+
+<p align="center">
   <a href="https://resarytrew.github.io/bookworm/"><img src="docs/bookworm-preview.gif" width="768" alt="A physics textbook opens on the wooden shelf and its pages bend as the reader turns them"></a>
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="#library-and-formats">Formats</a> · <a href="#privacy-by-default">Storage and privacy</a> · <a href="#development">Development</a> · <a href="docs/press.md#coverage">In the press</a>
+  <a href="#quick-start">Quick start</a> · <a href="#library-and-formats">Formats</a> · <a href="#privacy-by-default">Storage and privacy</a> · <a href="#development">Development</a>
 </p>
 
 ## Quick start
@@ -89,8 +94,6 @@ Bookworm stores imported books and reading data in this browser’s IndexedDB. B
 https://github.com/user-attachments/assets/a03b2edc-7f04-478e-ae2b-09d0d530532b
 
 Follow a physics textbook from import to the next reading session. The interface and captions are in Russian. Turn on sound to hear the pages and pen. [Watch the MP4](https://resarytrew.github.io/bookworm/bookworm-demo.mp4) · [Scene guide](docs/press.md#video-guide) · [Screenshots](docs/press.md#screenshots)
-
-[LockerGnome on Bookworm’s page turns and pull-chain lamp](https://lockergnome.com/bookworm-3d-browser-book-bending-pages-pull-chain-lamp/) · [More coverage](docs/press.md#coverage)
 
 ## Choose your edition
 
