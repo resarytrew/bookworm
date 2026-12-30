@@ -76,6 +76,7 @@ The video follows a 189-page physics textbook. The interface and captions are in
 
 These articles describe the versions available at publication. For current limits and supported languages, use the facts above.
 
+- [LockerGnome](https://lockergnome.com/bookworm-3d-browser-book-bending-pages-pull-chain-lamp/) · December 30, 2026 · English. A look at Bookworm’s page turns, pull-chain lamp and options for importing books from Calibre and OPDS.
 - [Tom’s Hardware](https://www.tomshardware.com/software/applications/open-source-web-app-turns-pdfs-and-epubs-into-3d-books-you-can-leaf-through-in-a-browser-bookworm-supports-annotations-bookmarks-and-encrypted-multi-device-sync) · December 27, 2026 · English. Andrew Heinzman explores the page animation, lighting and ways to hold a reference page open.
 - [Gadgets Now](https://gadgetsnow.indiatimes.com/tech-news/bookworm-turns-pdfs-and-epubs-into-3d-books-inside-a-web-browser/articleshow/137105420.cms) · December 28, 2026 · English. A hands-on walkthrough of annotations, the book map and library backups.
 - [4PDA](https://4pda.to/2026/12/28/464962/onlajn_chitalka_bookworm_prevraschaet_obychnye_elektronnye_knigi_v_tryokhmernye/) · December 28, 2026 · Russian. A report on the touch controls and 3D bookshelf, citing Tom’s Hardware.

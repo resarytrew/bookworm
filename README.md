@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>A 3D reader for PDF, EPUB, FB2, TXT and CBZ files.</strong><br>
-  Drag a page by its corner, write in the margin or hold your place while you look up a reference.
+  Turn pages in your browser, write in the margins and search scanned books offline.
 </p>
 
 <p align="center">
@@ -20,23 +20,81 @@
 </p>
 
 <p align="center">
-  <strong>In the press</strong><br>
-  <a href="https://www.tomshardware.com/software/applications/open-source-web-app-turns-pdfs-and-epubs-into-3d-books-you-can-leaf-through-in-a-browser-bookworm-supports-annotations-bookmarks-and-encrypted-multi-device-sync">Tom’s&nbsp;Hardware</a>&thinsp;·&thinsp;<a href="https://windowsforum.com/news/bookworm-brings-3d-page-turns-to-pdf-and-epub-reading-with-browser-storage-caveats.458715/?amp=1">Windows&nbsp;Forum</a>&thinsp;·&thinsp;<a href="https://forgepc.co.uk/news/bookworm-open-source-3d-ebook-reader-browser">Forge&nbsp;PC</a>&thinsp;·&thinsp;<a href="https://4pda.to/2026/12/28/464962/onlajn_chitalka_bookworm_prevraschaet_obychnye_elektronnye_knigi_v_tryokhmernye/">4PDA</a><br>
-  <a href="https://www.matricedigitale.it/2026/12/28/bookworm-lettore-ebook-pdf-epub-3d-open-source/">Matrice&nbsp;Digitale</a>&thinsp;·&thinsp;<a href="https://techbytes.app/posts/bookworm-is-a-3d-pdf-reader/">Tech&nbsp;Bytes</a>&thinsp;·&thinsp;<a href="https://gadgetsnow.indiatimes.com/tech-news/bookworm-turns-pdfs-and-epubs-into-3d-books-inside-a-web-browser/articleshow/137105420.cms">Gadgets&nbsp;Now</a>&thinsp;·&thinsp;<a href="https://xerj.org/science/bookworm-3d-pdf-reader">XERJ</a>
-</p>
-
-<p align="center">
   <a href="https://resarytrew.github.io/bookworm/"><img src="docs/bookworm-preview.gif" width="768" alt="A physics textbook opens on the wooden shelf and its pages bend as the reader turns them"></a>
 </p>
 
 <p align="center">
-  <strong>Read offline &nbsp; · &nbsp; Keep your files on your device &nbsp; · &nbsp; Sync by choice</strong><br>
-  <a href="#privacy-by-default">Privacy</a> &nbsp;·&nbsp; <a href="#quick-start">Quick start</a> &nbsp;·&nbsp; <a href="docs/reading.md">Reading guide</a> &nbsp;·&nbsp; <a href="https://github.com/resarytrew/bookworm/releases/tag/v1.1.0">What’s new in 1.1.0</a>
+  <a href="#quick-start">Quick start</a> · <a href="#library-and-formats">Formats</a> · <a href="#privacy-by-default">Storage and privacy</a> · <a href="#development">Development</a> · <a href="docs/press.md#coverage">In the press</a>
 </p>
+
+## Quick start
+
+[Open Bookworm](https://resarytrew.github.io/bookworm/) in a browser with WebGL 2. No account is required. Drop a book onto the shelf or choose **Add sample book** on an empty shelf, then select **Open book**.
+
+To keep a diagram handy while you read, press **F** on its page. Turn a few pages with **→**, then hold **Q** to see the diagram. Release **Q** to go back to the passage you were reading. On a touchscreen, tap the pin in the top bar, then tap its page number to peek. [How page pins work](docs/reading.md#hold-a-page-with-a-virtual-finger)
+
+## Reading and annotation
+
+| While reading | What to try |
+| --- | --- |
+| [Turn the page](docs/reading.md#turning-pages-in-3d) | Drag a page sideways or tap the outer edge. You can even catch a turning page and pull it back. Adjust the page curl, desk lighting and sound, or enable **Reduce motion** for instant turns. |
+| [Read a dense page](docs/reading.md#smart-zoom) | Double-tap a column or figure to zoom in. Press **D** for a single page or **T** for reflowed text with adjustable type and spacing. Pages without text keep their images. |
+| [Mark a passage](docs/reading.md#reading-and-annotation) | Press **H** and drag to highlight, **U** to underline or **N** to leave a note. Draw directly on the page with a pen or pencil. |
+| [Find your place](docs/reading.md#book-map) | Press **M** to see thumbnails of the spreads and your marks. After following a search result or an internal PDF link, press **R** to return. |
+| [Review your notes](docs/storage.md#note-history-and-conflicts) | Open **Contents and notes** to revisit bookmarks and annotations. Use note history to recover an earlier version. |
+
+<p align="center">
+  <a href="docs/images/notes.png"><img src="docs/images/notes-thumb.jpg" width="48%" alt="A highlighted passage and a margin note on an open spread"></a>
+  <a href="docs/images/book-map.png"><img src="docs/images/book-map-thumb.jpg" width="48%" alt="The book map groups facing pages and shows the current page"></a>
+</p>
+
+### Search scanned books
+
+Open **Search → Recognize scans** and choose the visible pages or the whole book. You can keep reading while Bookworm recognizes the text. Search for a phrase, copy a selection or highlight words on the original scan.
+
+[OCR runs in the browser](src/lib/client/ocr.ts) and supports English, French, German, Italian, Russian and Spanish. The interface is available in the same six languages. Recognition results stay on this device and are excluded from sync and backups. To keep a searchable copy, choose **[Download searchable PDF](docs/reading.md#export-a-searchable-pdf)**. Open the exported file in a PDF viewer and search for a word from the scan with **Ctrl+F** or **⌘F**. The original file stays unchanged.
+
+## Library and formats
+
+Bookworm accepts [DRM-free files up to 300 MiB each](docs/reading.md#supported-formats). Remove PDF password protection before import. Large scans can exceed the memory available on a phone.
+
+| Format | How Bookworm displays it |
+| --- | --- |
+| PDF | Preserves the original pages, including diagrams, equations and scans. |
+| EPUB, FB2 | Lays out the text for the 3D book and places embedded illustrations on separate pages. |
+| TXT | Paginates plain text and uses the filename as the title. |
+| CBZ | Displays one image per page in numerical filename order, so `2.jpg` comes before `10.jpg`. |
+
+- **[Import in batches](docs/reading.md#sources-and-collections).** Drop several files onto the shelf, link a read-only Calibre folder or browse a Calibre server or OPDS catalog. Bookworm recognizes identical files even after you rename them.
+- **[Group formats](docs/reading.md#keep-several-formats-on-one-card).** Keep the PDF and EPUB of a title on one card. Each file has its own reading position and annotations.
+- **[Create a smart shelf](docs/reading.md#smart-shelves).** Save a rule such as “unread books added in the last 30 days” or filter by series, genre and tags.
+- **[Review duplicates](docs/reading.md#review-duplicates).** Compare editions before combining their details. You can also [look up missing covers and publication details](docs/reading.md#fill-metadata) in Open Library.
+
+## Privacy by default
+
+Bookworm stores imported books and reading data in this browser’s IndexedDB. Before going offline, open **About Bookworm** and wait for **Bookworm is ready for offline use**. Check this in the browser or installed app you plan to use.
+
+> **Keep the original files.** Clearing site data removes local books and unsynced edits. Only a full library backup includes the books themselves.
+
+| Goal | What to use |
+| --- | --- |
+| Continue on another device | [Enable sync](docs/storage.md#sync-across-devices) and add the same unmodified file on both devices. The hosted reader encrypts progress and annotations on your device before sending them to Firestore. Book files stay local. |
+| Move a library | [Back up and restore](docs/storage.md#full-library-backup) a password-protected `.bookworm` archive with books, progress and annotations. Lost passwords cannot be recovered. |
+| Transfer notes for one book | [Save JSON](docs/storage.md#portable-backups) and import it alongside the original book. JSON exports are unencrypted. For a readable outline, export Markdown. |
+
+[Offline installation](docs/storage.md#install-bookworm-and-read-offline) · [Note history and recovery](docs/storage.md#note-history-and-conflicts) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+
+## Watch the Bookworm demo
+
+https://github.com/user-attachments/assets/a03b2edc-7f04-478e-ae2b-09d0d530532b
+
+Follow a physics textbook from import to the next reading session. The interface and captions are in Russian. Turn on sound to hear the pages and pen. [Watch the MP4](https://resarytrew.github.io/bookworm/bookworm-demo.mp4) · [Scene guide](docs/press.md#video-guide) · [Screenshots](docs/press.md#screenshots)
+
+[LockerGnome on Bookworm’s page turns and pull-chain lamp](https://lockergnome.com/bookworm-3d-browser-book-bending-pages-pull-chain-lamp/) · [More coverage](docs/press.md#coverage)
 
 ## Choose your edition
 
-[Open Bookworm](https://resarytrew.github.io/bookworm/) to start reading immediately, or host a copy on your own HTTPS site. All three downloads include the 3D reader, offline OCR, annotations and encrypted library backups.
+These ZIPs are for self-hosting. For the public version, [open the reader](https://resarytrew.github.io/bookworm/). All three downloads include the 3D reader, offline OCR, annotations and encrypted library backups.
 
 | Edition | Best for | OPDS & Open Library | GitHub version checks | Download · v1.1.0 |
 | :--- | :--- | :---: | :---: | :--- |
@@ -48,20 +106,9 @@ Extract the ZIP at the root of your HTTPS site. Each ZIP runs without a database
 
 [Release notes](https://github.com/resarytrew/bookworm/releases/tag/v1.1.0) · [All releases](https://github.com/resarytrew/bookworm/releases) · [Source code for v1.1.0](https://github.com/resarytrew/bookworm/tree/v1.1.0)
 
-## Privacy by default
+## Development
 
-**Your first shelf lives in your browser.** Drop in a book and start reading without an account. You can search a scan, draw in the margin and turn pages offline.
-
-- **Keep the originals.** Bookworm recognizes matching copies on your devices, so you can sync your place and notes while keeping the files on each device.
-- **Choose when to connect.** The hosted reader encrypts your progress and annotations on your device before syncing them to Firestore. Pause sync, lock a profile or keep its code in one tab.
-- **Take your library with you.** A password-protected `.bookworm` archive carries your books, notes and reading progress to another browser.
-- **Choose a quieter setup.** Bookworm Private bundles OCR and reading tools locally and leaves out external catalogs, metadata lookups and GitHub checks.
-
-Open **About Bookworm → Privacy** to manage your data. [Read the privacy guide](PRIVACY.md) · [Security](SECURITY.md)
-
-## Quick start
-
-Use **Node.js 24**, npm and a browser with **WebGL 2**. The development server creates a local PGlite database on first use. You can leave `DATABASE_URL` unset.
+Use **Node.js 24** and npm. The development server uses PGlite in `.folio-db/` when `DATABASE_URL` is unset.
 
 ```sh
 git clone https://github.com/resarytrew/bookworm.git
@@ -70,32 +117,19 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000), choose **Add sample book** and select **Open book**. Press **→** to turn a page. Press **H**, drag across a sentence and press **M** to find the highlight on the book map.
+Open [localhost:3000](http://localhost:3000). To test offline installation, use a production build.
 
-To try it without installing anything, [open the hosted reader](https://resarytrew.github.io/bookworm/). Drag a DRM-free book onto the shelf or use the sample. The [import limit](docs/reading.md#supported-formats) is 300 MiB per file. Large scans can exhaust memory on mobile devices.
-
-## Bring your library into Bookworm
-
-Open **[Sources](docs/reading.md#sources-and-collections)** to link a Calibre folder or browse a Calibre, Calibre-Web-Automated or OPDS server. Select the books to import. When a catalog offers several formats, choose one before downloading. Linked Calibre folders are read-only. Review changes to book details and covers on the next scan.
-
-For an optional Z-Library source on a private Next.js server, follow the [setup guide](docs/zlibrary.md). GitHub Pages works independently of this service.
-
-| To do this | Open |
+| Command | What it checks or builds |
 | --- | --- |
-| Keep a list of unread books added in the last 30 days | **[Collections](docs/reading.md#smart-shelves)**. Choose **Unread**, enter **30**, name the smart shelf and save it. |
-| Compare two editions before combining their details | **[Collections → Duplicates](docs/reading.md#review-duplicates)**. Choose the main copy. The other file keeps its reading position and notes in Trash. |
-| Find a missing cover, ISBN or publisher | **[Edit → Fill metadata](docs/reading.md#fill-metadata)**. Search Open Library, select an edition and review the proposed changes. |
+| `npm test` | [Reader and backup](tests/reader.test.mjs), [annotation](tests/annotation.test.mjs), [translation](tests/language.test.mjs) and [update](tests/updates.test.mjs) tests |
+| `npm run typecheck` | TypeScript checks |
+| `npm run build:pages` | Static site in `site/out/` under `/bookworm` by default |
+| `npm run build:private` | Private edition for the domain root |
+| `npm run build` | Next.js server edition. Run `npm start` to serve it. |
 
-## Watch the Bookworm demo
+With Chrome installed and the default static build in place, run [the format tests](tests/formats.mjs) to check imports, page turns and pinned references, or [the OCR tests](tests/ocr.mjs) to check recognition and searchable PDF export. See [browser test commands](docs/development.md#browser-tests).
 
-https://github.com/user-attachments/assets/a03b2edc-7f04-478e-ae2b-09d0d530532b
-
-Follow a physics textbook from import to the next reading session. The interface and captions are in Russian. Turn on sound to hear the pages and pen. [Watch the MP4](https://resarytrew.github.io/bookworm/bookworm-demo.mp4) · [Scene guide](docs/press.md#video-guide) · [Screenshots](docs/press.md#screenshots)
-
-<p align="center">
-  <a href="docs/images/library.png"><img src="docs/images/library-thumb.jpg" width="48%" alt="The Art of Slow Reading on the illuminated shelf"></a>
-  <a href="docs/images/notes.png"><img src="docs/images/notes-thumb.jpg" width="48%" alt="A highlighted sentence, a note tab and a red ribbon on an open spread"></a>
-</p>
+The [release workflow](.github/workflows/release.yml) also [checks network requests](tests/release-privacy.mjs) for each ZIP.
 
 ## Architecture
 
@@ -111,38 +145,10 @@ Bookworm uses Next.js and React for the library and reading tools. Three.js rend
 
 [Explore the architecture](docs/architecture.md) · [Page geometry](src/lib/three/pageShape.ts) · [Reader controls](src/components/reader/Reader.tsx)
 
-## Storage and deployment
-
-To continue on another device, connect the same library and add the same unmodified file. Renaming it is fine.
-
-| Setup | Where progress and annotations live |
-| --- | --- |
-| All editions by default | This browser’s IndexedDB |
-| Hosted reader with sync enabled | Encrypted records in Firestore |
-| Local development with server sync | PGlite in `.folio-db/` |
-| Self-hosted Next.js with server sync | PostgreSQL via `DATABASE_URL` |
-
-> [Back up your library](docs/storage.md#full-library-backup) before clearing site data. Clearing it removes local books and pending edits. A `.bookworm` archive includes the originals. Sync and JSON exports cannot recover a lost book file.
-
-[Read offline](docs/storage.md#install-bookworm-and-read-offline) · [Connect devices](docs/storage.md#sync-across-devices) · [Deploy your own instance](docs/development.md#deployment)
-
-## Development
-
-| Command | Result |
-| --- | --- |
-| `npm test` | Run the reader, annotation and translation tests |
-| `npm run typecheck` | Check TypeScript types |
-| `npm run build:pages` | Export the static site to `site/out/` |
-| `npm run build:private` | Export Private for the domain root |
-| `npm run build` | Build the Next.js server edition |
-
-See the [development guide](docs/development.md) for browser tests, database migrations and Firestore rules. The Pages workflow publishes the web app only.
+For server sync with PostgreSQL, see [Hosting your own sync service](docs/development.md#hosting-your-own-sync-service). The optional [Z-Library integration](docs/zlibrary.md) requires a private Next.js server.
 
 ## Documentation and license
 
-- [Reading guide](docs/reading.md) — import from Calibre or OPDS, annotate a scan and learn the shortcuts.
-- [Storage and sync](docs/storage.md) — transfer a library, restore a note or change a sync code.
-- [Press kit](docs/press.md) — descriptions, screenshots, app icons, video timestamps and coverage.
-- [Roadmap](ROADMAP.md) (Russian) · [Report an issue](https://github.com/resarytrew/bookworm/issues) · [Build history](https://github.com/resarytrew/bookworm/actions)
+[Reading guide](docs/reading.md) · [Keyboard shortcuts](docs/reading.md#keyboard-shortcuts) · [Storage and sync](docs/storage.md) · [Press kit](docs/press.md) · [Media coverage](docs/press.md#coverage) · [Report an issue](https://github.com/resarytrew/bookworm/issues)
 
 Bookworm’s original code and documentation are available under the [MIT License](LICENSE). © 2026 Resarytrew. [Third-party software and fonts](public/third-party-notices.txt) and the books shown in the demo retain their own terms.
