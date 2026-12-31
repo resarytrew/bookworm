@@ -415,6 +415,8 @@
   "Добавьте исходный файл книги и повторите импорт.": "Add the original book file and try again.",
   "У «{0}» совпадают название и автор, но файл другой. Выделения могут сместиться. Продолжить?": "“{0}” has the same title and author but a different file. Highlights may shift. Continue?",
   "Книга, автор, цитата или заметка": "Book, author, quote or note",
+  "Тип пометок": "Annotation type",
+  "Все типы": "All types",
   "Корзина": "Trash",
   "В копию входят и удалённые пометки.": "The backup includes deleted annotations.",
   "Вернуть на полку": "Restore to shelf",

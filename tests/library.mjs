@@ -222,6 +222,38 @@ try {
   assert.ok(await dest.getByRole("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
   console.log("Detached, added local FB2 and verified narrow layout");
 
+  await dest.keyboard.press("Escape");
+  await dest.goto(base);
+  await dest.evaluate(async () => {
+    const db = await new Promise(resolve => {
+      const request = indexedDB.open("bookworm-library");
+      request.onsuccess = () => resolve(request.result);
+    });
+    const book = await new Promise(resolve => {
+      const request = db.transaction("books").objectStore("books").getAll();
+      request.onsuccess = () => resolve(request.result.find(item => item.title === "A"));
+    });
+    const mark = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), type: "highlight", page: 3,
+      color: "#8fd98a", data: { quote: "Filter highlight" } };
+    const tx = db.transaction("marks", "readwrite");
+    tx.objectStore("marks").put(mark, [book.id, mark.id]);
+    await new Promise((ok, fail) => { tx.oncomplete = ok; tx.onabort = fail; });
+    db.close();
+  });
+  await dest.reload();
+  await button(dest, "All annotations").click();
+  const annotations = dest.getByRole("dialog");
+  const type = annotations.getByLabel("Annotation type");
+  await annotations.getByText("Current note").waitFor();
+  await annotations.getByText("Filter highlight").waitFor();
+  await type.selectOption("highlight");
+  await annotations.getByText("Filter highlight").waitFor();
+  assert.equal(await annotations.getByText("Current note").count(), 0);
+  await type.selectOption("note");
+  await annotations.getByText("Current note").waitFor();
+  assert.equal(await annotations.getByText("Filter highlight").count(), 0);
+  console.log("All annotations can be filtered by type");
+
   const catalog = await profile();
   let feeds = 0;
   await catalog.route("https://books.test/**", route => {

@@ -415,6 +415,8 @@
   "Добавьте исходный файл книги и повторите импорт.": "Ajoutez le fichier d’origine du livre et relancez l’importation.",
   "У «{0}» совпадают название и автор, но файл другой. Выделения могут сместиться. Продолжить?": "« {0} » a le même titre et le même auteur, mais le fichier est différent. Les surlignages risquent de se décaler. Continuer ?",
   "Книга, автор, цитата или заметка": "Livre, auteur, citation ou note",
+  "Тип пометок": "Type d’annotation",
+  "Все типы": "Tous les types",
   "Корзина": "Corbeille",
   "В копию входят и удалённые пометки.": "La sauvegarde inclut aussi les annotations supprimées.",
   "Вернуть на полку": "Remettre sur l’étagère",
