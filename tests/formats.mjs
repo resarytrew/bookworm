@@ -514,11 +514,70 @@ async function checkEpubPackagePath(fullPath, directory) {
   }
 }
 
+async function checkEpubLinearSpine() {
+  const errors = [];
+  const page = await openLibrary(errors);
+  try {
+    const chapter = (title, text) => `<html><body><h1>${title}</h1><p>${text}</p></body></html>`;
+    const book = (title, spine) => zip({
+      mimetype: "application/epub+zip",
+      "META-INF/container.xml": '<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>',
+      "OPS/book.opf": `<package><metadata><title>${title}</title></metadata><manifest>
+        <item id="front" href="front.xhtml"/><item id="first" href="first.xhtml"/>
+        <item id="second" href="second.xhtml"/><item id="notes" href="notes.xhtml"/>
+        </manifest><spine>${spine}</spine></package>`,
+      "OPS/front.xhtml": chapter("Front matter", "FRONT_MARKER ".repeat(400)),
+      "OPS/first.xhtml": chapter("First chapter", "FIRST_MARKER"),
+      "OPS/second.xhtml": chapter("Second chapter", "SECOND_MARKER"),
+      "OPS/notes.xhtml": chapter("Notes", "NOTES_MARKER ".repeat(400)),
+    });
+    const control = book("Linear control", '<itemref idref="first"/><itemref idref="second" linear="yes"/>');
+    const filtered = book("Linear filtered", '<itemref idref="front" linear="no"/><itemref idref="first" linear="yes"/>'
+      + '<itemref idref="second"/><itemref idref="notes" linear="no"/>');
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator("input[type=file]").first().setInputFiles([
+      { name: "Linear control.epub", mimeType: "application/epub+zip", buffer: control },
+      { name: "Linear filtered.epub", mimeType: "application/epub+zip", buffer: filtered },
+    ]);
+    const queue = page.getByRole("dialog", { name: "Импорт книг" });
+    await queue.getByText(/Добавлено 2/).waitFor();
+    await queue.getByRole("button", { name: "Готово", exact: true }).click();
+    const counts = await page.evaluate(async () => {
+      const db = await new Promise(resolve => {
+        const request = indexedDB.open("bookworm-library");
+        request.onsuccess = () => resolve(request.result);
+      });
+      const request = db.transaction("books").objectStore("books").getAll();
+      const rows = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
+      db.close();
+      return Object.fromEntries(rows.map(row => [row.title, row.pageCount]));
+    });
+    assert.equal(counts["Linear filtered"], counts["Linear control"]);
+    await page.getByLabel("Список", { exact: true }).click();
+    await page.locator("li .text-lg").filter({ hasText: "Linear filtered" }).click();
+    await page.getByLabel("Вперёд", { exact: true }).waitFor();
+    await page.getByLabel("Поиск", { exact: true }).click();
+    const search = page.getByPlaceholder("Искать в книге…");
+    await search.fill("SECOND_MARKER");
+    await page.locator("aside mark").filter({ hasText: "SECOND_MARKER" }).waitFor();
+    for (const marker of ["FRONT_MARKER", "NOTES_MARKER"]) {
+      await search.fill("");
+      await search.fill(marker);
+      await page.getByText("Совпадений нет.", { exact: true }).waitFor();
+    }
+    assert.deepEqual(errors, []);
+    console.log("EPUB non-linear spine items excluded from pagination and search");
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   const cover = await readFile("public/library.png");
   if (!process.env.BOOKWORM_TEST_FORMAT || process.env.BOOKWORM_TEST_FORMAT === "epub") {
     await checkEpubPackagePath("OPS/%C3%89dition%20%232%20%2520/book.opf", "OPS/Édition #2 %20");
     await checkEpubPackagePath("OPS/50% notes/book.opf", "OPS/50% notes");
+    await checkEpubLinearSpine();
   }
   await check("epub", zip({
     mimetype: "application/epub+zip",

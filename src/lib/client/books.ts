@@ -190,6 +190,7 @@ async function archive(input: BookSource, blocks: Block[], expected?: string) {
   const coverPath = manifest.get(coverItem?.getAttribute("id") || coverId || "");
   const cover = coverPath ? picture(coverPath) : undefined;
   for (const item of elements(pkg, "itemref")) {
+    if (item.getAttribute("linear") === "no") continue;
     const file = manifest.get(item.getAttribute("idref"));
     if (!file || !files.has(file)) invalid();
     blocks.push({ break: true });
