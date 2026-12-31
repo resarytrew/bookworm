@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/resarytrew/bookworm/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/Release-v1.1.0-24493e" alt="Release v1.1.0"></a>
+  <a href="https://github.com/resarytrew/bookworm/releases/latest"><img src="https://img.shields.io/github/v/release/resarytrew/bookworm?label=Release&amp;color=24493e" alt="Latest stable release"></a>
   <a href="https://github.com/resarytrew/bookworm/actions/workflows/pages.yml"><img src="https://github.com/resarytrew/bookworm/actions/workflows/pages.yml/badge.svg" alt="Build and deploy Bookworm"></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24-417e38" alt="Node.js 24"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-eed6ab" alt="MIT license"></a>
@@ -35,13 +35,16 @@
 
 ## Key features
 
+[What's new in Bookworm 1.2.0](docs/releases/v1.2.0.md)
+
 - **3D reading:** Drag a page to turn it, or pull it back halfway. You can adjust the curl, paper texture, lighting and sound.
 - **Bookshelf:** Browse your shelves in 3D, take a closer look at a cover or sort your books into collections.
 - **Calibre and Z-Library:** Import books from Calibre or other OPDS catalogs. To search and download books from [Z-Library](docs/zlibrary.md), run `zlib opds` on the same machine as your private Bookworm Next.js server.
 - **Read aloud:** Pick one of eight English voices and set the reading speed. Bookworm generates the audio on your device.
 - **OCR:** Search scanned pages and save a searchable PDF. Bookworm recognizes the text on your device.
 - **Notes and drawings:** Write in the margins, highlight a passage or underline a sentence. You can also restore earlier versions of your notes.
-- **Optional sync:** The hosted reader uses AES-GCM to encrypt your progress, annotations and reading history on your device before sending them to Firestore. If you use a self-hosted PostgreSQL server, its operator can read that data. Book files stay on your device either way.
+- **Reading history:** Return to your place, revisit recent pages and see estimated reading time. Page visits and reading pace stay in this browser.
+- **Optional sync:** The hosted reader uses AES-GCM to encrypt your progress and annotations on your device before sending them to Firestore. If you use a self-hosted PostgreSQL server, its operator can read that data. Book files stay on your device either way.
 - **Offline reading:** Once Bookworm finishes setting up offline access, you can open the app and read your books without an internet connection.
 - **File formats:** Bookworm reads PDF, EPUB, FB2, TXT and CBZ files. If you have the same book in several formats, you can keep them together under one entry.
 - **Book map:** Browse page previews or jump to a chapter or annotation. Pin a page to glance back at a map or diagram without losing your place.
@@ -121,7 +124,7 @@ Follow a physics textbook from import to the next reading session. The interface
 
 ## Choose your edition
 
-These ZIPs are for self-hosting. For the public version, [open the reader](https://resarytrew.github.io/bookworm/). All three downloads include the 3D reader, offline OCR, annotations and encrypted library backups.
+Find the [latest published ZIPs](https://github.com/resarytrew/bookworm/releases/latest) for self-hosting or [open the public reader](https://resarytrew.github.io/bookworm/). All three editions include the 3D reader, offline OCR, annotations and encrypted library backups.
 
 | Edition | Best for | OPDS & Open Library | GitHub version checks | Download · v1.1.0 |
 | :--- | :--- | :---: | :---: | :--- |

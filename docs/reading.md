@@ -37,6 +37,7 @@ The history and reading pace stay in this browser. If you keep your library code
 
 - Browse the shelf with the arrow keys, scroll wheel or a swipe. Select a spine to bring the book forward, then click its cover or press **Enter** to open it. Switch to **List view** to scan titles and reading progress.
 - Click the lamp or pull its brass chain to switch between warm light and a cool evening scene. On narrow screens, use the lamp button in the toolbar. The browser remembers your choice.
+- From December 20 through January 14, select a garland to change the lights, a red ornament to adjust the snow, a star for fireworks or the gift for a wish. Choose **About Bookworm → New Year decorations** to keep them all year or turn them off.
 - Bookworm uses the original cover when available and creates a cloth binding with gold lettering otherwise.
 
 The shelf follows your system’s reduced motion setting and stops rendering when idle. Choose **Inspect** to look at a book up close. Press **Esc** to return to the shelf.

@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepCover, startOpening } from "@/lib/client/bookOpening";
 import LibraryScans from "./LibraryScans";
 import LampPull from "./LampPull";
+import { NewYear, NewYearSetting, useNewYear } from "./NewYear";
 import { Bookcase, MoveDialog } from "./Bookcase";
 import { moveBooks, shelfNames } from "@/lib/client/shelves";
 import Notebook from "./Notebook";
@@ -116,6 +117,7 @@ export default function Library() {
   const [moveError, setMoveError] = useState("");
   const [revision, setRevision] = useState(0);
   const [lamp, setLamp] = useState(true);
+  const holidays = useNewYear();
   const [collecting, setCollecting] = useState(false);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -507,6 +509,9 @@ export default function Library() {
 
       {!caseView && !inspecting && (!listView || empty) && <LampPull lit={lamp} onToggle={toggleLamp} />}
 
+      {holidays.enabled && books && !inspecting && !opening && (!listView || empty) &&
+        <NewYear compact={caseView || visible.length > 1} paused={!!panel || importing || !!moveIds} />}
+
       {!caseView && !inspecting && !listView && current && (
         <div key={current.id} className="shelf-caption" aria-live="polite">
           <h1 title={current.title}>{current.title}</h1>
@@ -597,7 +602,7 @@ export default function Library() {
       {empty && !inspecting && (
         <section className="shelf-welcome rise">
           <div className="shelf-caption">
-            <h1>{tr("Ваша книга в 3D")}</h1>
+            <h1>{holidays.enabled ? tr("С Новым годом!") : tr("Ваша книга в 3D")}</h1>
             <p title={tr("Перетащите сюда PDF, EPUB, FB2, TXT или CBZ либо выберите файл на устройстве.")}>PDF · EPUB · FB2 · TXT · CBZ</p>
           </div>
           <div className="shelf-actions">
@@ -696,6 +701,7 @@ export default function Library() {
             <li>{tr("Внутри: тяните страницу за край, выделяйте текст, рисуйте, ставьте закладки и заметки.")}</li>
             {canSync && <li>{tr("Значок устройств вверху — синхронизация по коду библиотеки.")}</li>}
           </ul>
+          <NewYearSetting {...holidays} />
           <AppUpdate available={!importing && !moving && !opening} settings />
           <Privacy books={records ?? []} sync={() => setPanel("sync")} />
           <InstallApp />

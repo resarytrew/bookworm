@@ -26,6 +26,14 @@ if (privateEdition) {
   assert.match(strFromU8(files.get("_headers")), /^\/sw\.js\n  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'\n/);
   assert.match(sw, /const privateBuild = "true"/);
 }
+// Read-aloud files ship in every edition and are cached only on first use.
+for (const name of ["LICENSE", "LICENSE.cmudict", "lexicon.tsv", "model.json", "model.onnx",
+  "ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "worker.mjs"]) {
+  const path = "tts/v1/" + name;
+  assert.ok(files.get(path)?.length, path);
+  assert.ok(!assets.includes(path), path);
+  allowed.add(path);
+}
 for (const asset of assets) {
   const file = !asset || asset.endsWith("/") ? asset + "index.html" : asset;
   assert.ok(files.get(file)?.length, file);
@@ -35,9 +43,9 @@ for (const [path, data] of files) {
   assert.ok(allowed.has(path) || /^(?:pdfjs|ocr)\/(?:\w+\/)?LICENSE[\w]*$/.test(path) || /^_next\/static\/media\/icon\.[\w-]+\.svg$/.test(path) || /^(?:(?:read|_not-found|404)\/)?(?:index|__next[\w.-]+)\.txt$/.test(path) ||
     /^_next\/static\/[\w-]+\/[\w.-]+\.json$/.test(path), path);
   if (privateEdition) assert.doesNotMatch(Buffer.from(data).toString("latin1"), /firestore|openlibrary\.org|api\.github\.com/i, path);
-  if (/\.(?:html|js|txt|json)$/.test(path)) {
+  if (/\.(?:html|m?js|txt|json)$/.test(path)) {
     const text = strFromU8(data);
-    if (path.endsWith(".js")) {
+    if (/\.m?js$/.test(path)) {
       assert.doesNotMatch(text, /firestore\.googleapis\.com|bookworm-sync-4ffc308|cleardot\.gif/, path);
       if (privateEdition) assert.doesNotMatch(text, /openlibrary\.org|api\.github\.com|\/api\/(?:sync-key|books|zlibrary)|opds-spec\.org|127\.0\.0\.1:8080/, path);
     }

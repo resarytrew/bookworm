@@ -1,0 +1,212 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  --toy: min(4.9vw, 7.5dvh);
+  --top: max(18px, 1.8dvh);
+  --height: min(15dvh, 13vw);
+}
+.scene canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.scene button, .card {
+  pointer-events: auto;
+}
+.scene button {
+  cursor: pointer;
+}
+.branch {
+  position: absolute;
+  left: -9%;
+  top: var(--top);
+  width: 55%;
+  height: var(--height);
+}
+.branch[data-side=right] {
+  left: auto;
+  right: -9%;
+  scale: -1 1;
+}
+.fir, .toy, .gift {
+  position: absolute;
+  background-size: 100% 100%;
+  filter: drop-shadow(2px 5px 4px #0b0302ac);
+  transition: filter .3s;
+}
+.fir {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(0 0, 50% 38%, 100% 0, 100% 38%, 78% 93%, 51% 100%, 25% 93%, 0 38%);
+}
+.fir span {
+  position: absolute;
+  width: clamp(3px, .42vw, 8px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #fffada;
+  color: #ffb32e;
+  box-shadow: 0 0 4px 1px currentColor, 0 0 12px 4px currentColor, 0 0 28px 6px currentColor;
+  animation: twinkle 3.4s infinite alternate ease-in-out;
+}
+.scene[data-color="1"] .fir span:nth-child(3n) { color: #6affe1; }
+.scene[data-color="1"] .fir span:nth-child(3n + 1) { color: #ff3732; }
+.scene[data-color="2"] .fir span { color: #79b3ff; }
+.scene[data-color="2"] .fir span:nth-child(odd) { color: #c9ffff; }
+@keyframes twinkle {
+  from { opacity: .36; scale: .74; }
+  to { opacity: .95; scale: 1.1; }
+}
+.toy {
+  --thread: min(4.8dvh, 4vw);
+  top: 78%;
+  left: 41%;
+  width: var(--toy);
+  translate: -50% 0;
+}
+.pendant {
+  display: block;
+  transform-origin: top;
+  animation: sway 5s ease-in-out alternate infinite;
+}
+.toy[data-kind=star] {
+  left: 67%;
+  top: 72%;
+  width: calc(var(--toy) * .84);
+  --thread: min(3.3dvh, 3vw);
+}
+.toy[data-kind=star] .pendant { animation-delay: -3s; }
+.branch[data-side=right] .pendant { animation-delay: -2s; }
+.branch[data-side=right] .toy[data-kind=star] .pendant { animation-delay: -6s; }
+.pendant::before {
+  content: "";
+  display: block;
+  margin: 0 auto -3%;
+  height: var(--thread);
+  width: 2px;
+  background: linear-gradient(90deg, #75431c, #ffda84);
+}
+.pendant span, .gift span, .card span {
+  display: block;
+  background-size: 100% 100%;
+  transition: transform .35s cubic-bezier(.17,1.7,.47,1);
+}
+.pendant span { aspect-ratio: 165 / 210; }
+.toy[data-kind=star] .pendant span { aspect-ratio: 1; }
+@keyframes sway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+.gift {
+  right: 19%;
+  bottom: 22.2%;
+  width: min(12vw, 18dvh);
+  filter: drop-shadow(6px 4px 3px #100401b0);
+}
+.gift::before {
+  content: "";
+  position: absolute;
+  inset: 81% -22% -4% -16%;
+  background: radial-gradient(ellipse, #0e0200 25%, transparent 70%);
+}
+.gift span { position: relative; aspect-ratio: 392 / 435; }
+.scene[data-compact=true] .gift {
+  width: min(8vw, 13dvh);
+  right: 1.5%;
+}
+:global(.library-room[data-lit=false]) :is(.toy, .gift) {
+  filter: saturate(.75) brightness(.8) drop-shadow(0 0 8px #f1a94f33);
+}
+.scene button:is(.fir, .toy, .gift):is(:hover, :focus-visible) {
+  filter: brightness(1.25) drop-shadow(0 0 9px #ffbf5770);
+}
+.toy:is(:hover, :focus-visible) .pendant span { transform: rotate(12deg) scale(1.1); }
+.gift:is(:hover, :focus-visible) span { transform: translateY(-6%) rotate(-4deg); }
+.scene .toy:active .pendant span, .scene .gift:active span { transform: scale(.92); }
+
+.card {
+  margin: auto;
+  width: min(420px, 90vw);
+  max-height: 90dvh;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at top, #fffbe8, #efd7a6);
+  color: #482812;
+  text-align: center;
+  box-shadow: 0 15px 60px #130301cc;
+}
+.card::backdrop { background: #100601a6; backdrop-filter: blur(4px); }
+.card > div {
+  border: 4px double #b98746;
+  margin: 8px;
+  padding: 1.4rem;
+}
+.close { position: absolute; top: 12px; right: 12px; padding: 10px; }
+.card span { width: 54px; aspect-ratio: 1; margin: auto; }
+.card h2 { color: #7f1e13; font: 500 1.8rem/1.2 "Playfair Display", serif; margin-top: 1rem; }
+.card p { font: 500 1.6rem/1.15 Caveat, cursive; margin-block: 1.3rem; text-wrap: balance; }
+.next {
+  color: #fff1ce;
+  padding: .65rem 1.3rem;
+  border: 3px double #f3cb84;
+  background: #214330;
+  border-radius: 6px;
+}
+.next:hover { background: #315941; }
+.card button:focus-visible { outline: 2px solid #7f1e13; }
+
+:global(.library-room):has(.scene) :global(.shelf-caption) { width: 64%; }
+:global(.library-room[data-case=true]) .scene {
+  --height: min(10dvh, 10vw);
+  --top: 52px;
+}
+:global(.library-room[data-case=true]) .branch { width: 32%; }
+:global(.library-room[data-case=true]) .toy { --thread: 2dvh; }
+:global(.library-room[data-case=true]) .scene .gift { bottom: 64px; }
+:global(.library-room:has(.case-view[data-zoomed=true])) .scene { display: none; }
+@media (aspect-ratio < 11/10) {
+  .scene { --toy: min(7.5vw, 6dvh); --top: 4dvh; --height: 13vw; }
+  .gift { right: 4%; width: min(15vw, 14dvh); }
+  .toy { left: 30%; }
+  .toy[data-kind=star] { left: 51%; }
+  :global(.library-room):has(.scene) :global(.shelf-caption) { width: 56%; }
+}
+/* Book titles can be much wider than the greeting. Keep both ends clear. */
+@media (min-width: 621px) and (aspect-ratio >= 3/4) {
+  :global(.library-room[data-case=false]:has(.case-toggle)) .branch { width: 41%; }
+  :global(.library-room[data-case=false]:has(.case-toggle)) .fir {
+    mask-image: linear-gradient(transparent, black 42%);
+  }
+  :global(.library-room[data-case=false]:has(.case-toggle)) .toy[data-kind=bauble] { left: 44%; }
+  :global(.library-room[data-case=false]:has(.case-toggle)) .toy[data-kind=star] { left: 64%; }
+  :global(.library-room:has(.case-toggle)):has(.scene) :global(.shelf-caption) { width: 55%; }
+}
+@media (max-width: 767px) {
+  :global(.library-room[data-case=true]) .scene .gift { bottom: 52px; }
+}
+@media (max-width: 620px), (aspect-ratio < 3/4) {
+  .scene { --top: max(43px, 5dvh); --toy: 9vw; --height: min(7dvh, 15vw); }
+  .toy, .toy[data-kind=star] { left: 31%; top: 68%; width: var(--toy); --thread: 3dvh; }
+  .branch[data-side=left] .toy[data-kind=star], .branch[data-side=right] .toy[data-kind=bauble] { display: none; }
+  .gift, .scene[data-compact=true] .gift { width: 14vw; right: 1.5%; }
+  :global(.library-room):has(.scene) :global(.shelf-caption) { width: 72%; top: max(12%, 83px); }
+  :global(.library-room):has(.scene) :global(.shelf-caption h1) { font-size: min(7.3vw, 4dvh); }
+  :global(.library-room[data-case=true]) .branch { width: 48%; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .scene { --top: 30px; --height: 10dvh; --toy: 7.5dvh; }
+  .branch { width: 45%; }
+  .toy, .toy[data-kind=star] { --thread: 2dvh; }
+  .gift, .scene[data-compact=true] .gift { right: 3%; width: 13dvh; }
+  :global(.library-room):has(.scene) :global(.shelf-caption) { top: 12%; width: 53%; }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  :global(.library-room):has(.scene) :global(.shelf-caption p) { margin-top: 1px; font-size: 12px; }
+  :global(.library-room):has(.scene) :global(.shelf-progress) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene :is(.toy, .gift) span { transform: none; }
+}

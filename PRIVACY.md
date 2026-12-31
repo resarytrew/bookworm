@@ -1,4 +1,4 @@
-# Bookworm privacy guide · 1.1.0
+# Bookworm privacy guide · 1.2.0
 
 New libraries start in this browser. Reading a local book, adding a note and running OCR work without a sync account. **About Bookworm → Privacy** shows your current connection and controls for pausing, locking and erasing data.
 
@@ -19,6 +19,8 @@ Sync can run at startup, on import, while reading, after reconnecting and when b
 A new library uses a library-specific HMAC identifier. Older libraries send the file SHA-256 until upgraded by a code change. Rotation revokes access but retains the identifier namespace for upgraded libraries. Someone who retained the SQL code or the decrypted Firestore namespace can still compute IDs for known files and compare them with observed IDs. This alone does not grant access to the active library.
 
 ## On your device
+
+The first time you use Read aloud, Bookworm downloads about 40 MB of English voice files and software from your Bookworm host. Speech is generated on your device. The installed app caches the files for offline use.
 
 Reading history stores up to 60 page visits, the reading view, position and up to 30 timing samples per book in unencrypted browser storage. Tab-only profiles use session storage for this history. The history contains no note text or quotations. It stays out of sync and library archives. The current page and annotations still follow your sync settings.
 
