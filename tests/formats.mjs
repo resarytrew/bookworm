@@ -470,8 +470,56 @@ async function check(ext, buffer) {
   await page.close();
 }
 
+async function checkEpubPackagePath(fullPath, directory) {
+  const errors = [];
+  const page = await openLibrary(errors);
+  try {
+    const chapter = title => `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${title}</title></head><body><h1>${title}</h1></body></html>`;
+    const buffer = zip({
+      mimetype: [strToU8("application/epub+zip"), { level: 0 }],
+      "META-INF/container.xml": `<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles>
+        <rootfile full-path="${fullPath}" media-type="application/oebps-package+xml"/></rootfiles></container>`,
+      [directory + "/book.opf"]: `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <dc:identifier id="id">urn:test:package-path</dc:identifier><dc:title>Package path</dc:title>
+          <dc:language>en</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
+        </metadata><manifest>
+          <item id="first" href="first.xhtml" media-type="application/xhtml+xml"/>
+          <item id="second" href="chapters/second.xhtml" media-type="application/xhtml+xml"/>
+          <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+        </manifest><spine><itemref idref="first"/><itemref idref="second"/></spine></package>`,
+      [directory + "/nav.xhtml"]: `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+        <head><title>Contents</title></head><body><nav epub:type="toc"><ol>
+          <li><a href="first.xhtml">Chapter one</a></li><li><a href="chapters/second.xhtml">Chapter two</a></li>
+        </ol></nav></body></html>`,
+      [directory + "/first.xhtml"]: chapter("Chapter one"),
+      [directory + "/chapters/second.xhtml"]: chapter("Chapter two"),
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator("input[type=file]").first().setInputFiles({
+      name: "Package path.epub", mimeType: "application/epub+zip", buffer,
+    });
+    const open = page.getByText("Открыть книгу", { exact: true });
+    const failure = page.getByText(/^Не удалось добавить книгу:/);
+    await open.or(failure).waitFor({ timeout: 15000 });
+    if (await failure.count()) assert.fail(`${fullPath}: ${await failure.textContent()}`);
+    await open.click();
+    await page.getByLabel("Оглавление и заметки", { exact: true }).click();
+    await page.getByRole("button", { name: "Chapter two 2" }).click();
+    await page.waitForFunction(() => document.querySelector("span.tabular-nums")?.textContent === "2");
+    assert.deepEqual(errors, []);
+    console.log("EPUB package path imported; second chapter opened:", fullPath);
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   const cover = await readFile("public/library.png");
+  if (!process.env.BOOKWORM_TEST_FORMAT || process.env.BOOKWORM_TEST_FORMAT === "epub") {
+    await checkEpubPackagePath("OPS/%C3%89dition%20%232%20%2520/book.opf", "OPS/Édition #2 %20");
+    await checkEpubPackagePath("OPS/50% notes/book.opf", "OPS/50% notes");
+  }
   await check("epub", zip({
     mimetype: "application/epub+zip",
     "META-INF/container.xml": '<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>',

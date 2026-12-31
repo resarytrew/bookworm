@@ -115,7 +115,8 @@ export function packageDetails(pkg: Document): BookDetails {
 }
 
 function relative(path: string, href: string) {
-  const url = new URL(href, new URL(path, "https://book.invalid/"));
+  const base = path.split("/").map(encodeURIComponent).join("/");
+  const url = new URL(href, new URL(base, "https://book.invalid/"));
   return decodeURIComponent(url.pathname.slice(1));
 }
 
@@ -170,8 +171,17 @@ async function archive(input: BookSource, blocks: Block[], expected?: string) {
     return { title: "", author: "", format: "cbz" };
   }
   if (expected === "cbz") invalid();
-  const path = elements(await documentAt(container), "rootfile")[0]?.getAttribute("full-path");
-  if (!path) invalid();
+  const fullPath = elements(await documentAt(container), "rootfile")[0]?.getAttribute("full-path");
+  if (!fullPath) invalid();
+  // The container stores a relative URL. Fall back to the literal ZIP name
+  // for books that used an unescaped path.
+  let path = fullPath;
+  try {
+    const decoded = relative("", fullPath);
+    if (files.has(decoded)) path = decoded;
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+  }
   const pkg = await documentAt(path);
   const manifest = new Map(elements(pkg, "item").map(el =>
     [el.getAttribute("id"), relative(path, el.getAttribute("href") ?? "")]));
