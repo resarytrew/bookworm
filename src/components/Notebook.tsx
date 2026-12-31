@@ -12,6 +12,8 @@ import { downloadBackup, parseBackup, planRestore } from "@/lib/client/backup";
 import { findByContent, verifiedHash } from "@/lib/client/matching";
 import { KIND } from "@/lib/client/markLabels";
 import { useLanguage } from "@/lib/client/i18n";
+import { filterAnnotations, type AnnotationTypeFilter } from "@/lib/client/annotationFilters";
+import { ANNOTATION_TYPES } from "@/lib/types";
 import Modal from "./Modal";
 
 export default function Notebook({ books, archived, refresh, onClose }: {
@@ -21,6 +23,7 @@ export default function Notebook({ books, archived, refresh, onClose }: {
   const router = useRouter();
   const [history, setHistory] = useState<{ id: string; mark: Annotation } | null>(null);
   const [query, setQuery] = useState("");
+  const [type, setType] = useState<AnnotationTypeFilter>("all");
   const [trash, setTrash] = useState(false);
   const [rows, setRows] = useState<{ book: BookMeta; annotations: Annotation[] }[]>([]);
   const [message, setMessage] = useState("");
@@ -69,7 +72,7 @@ export default function Notebook({ books, archived, refresh, onClose }: {
   }
 
   const groups = rows.map(({ book, annotations }) => ({
-    book, marks: annotations.filter(a => !!a.deletedAt === trash &&
+    book, marks: filterAnnotations(annotations, type, trash).filter(a =>
       [book.title, book.author, a.data.quote, a.data.text, a.data.label, tr(KIND[a.type])]
         .join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a,b) => a.page - b.page),
   })).filter(g => g.marks.length);
@@ -78,6 +81,11 @@ export default function Notebook({ books, archived, refresh, onClose }: {
     <fieldset disabled={busy} className="min-w-0 space-y-3">
       <input className="field w-full" type="search" value={query} placeholder={tr("Книга, автор, цитата или заметка")}
         onChange={e => setQuery(e.target.value)} />
+      <select className="field w-full" aria-label={tr("Тип пометок")} value={type}
+        onChange={e => setType(e.target.value as AnnotationTypeFilter)}>
+        <option value="all">{tr("Все типы")}</option>
+        {ANNOTATION_TYPES.map(kind => <option key={kind} value={kind}>{tr(KIND[kind])}</option>)}
+      </select>
       <div className="flex items-center gap-2 text-sm">
         <label className="btn-ghost cursor-pointer">{tr("Загрузить JSON")}
           <input hidden type="file" accept=".json,application/json" onChange={e => {
@@ -123,6 +131,6 @@ export default function Notebook({ books, archived, refresh, onClose }: {
       </section>)}
     </fieldset>
     {history && <NoteHistory bookId={history.id} note={history.mark} onClose={() => setHistory(null)}
-      onRestored={() => { setTrash(false); setQuery(""); reload(n => n + 1); setMessage(tr("Версия восстановлена.")); }} />}
+      onRestored={() => { setTrash(false); setQuery(""); setType("all"); reload(n => n + 1); setMessage(tr("Версия восстановлена.")); }} />}
   </Modal>;
 }

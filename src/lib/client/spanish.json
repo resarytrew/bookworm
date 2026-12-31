@@ -415,6 +415,8 @@
   "Добавьте исходный файл книги и повторите импорт.": "Añade el archivo original del libro y repite la importación.",
   "У «{0}» совпадают название и автор, но файл другой. Выделения могут сместиться. Продолжить?": "«{0}» tiene el mismo título y autor, pero el archivo es distinto. Los resaltados podrían desplazarse. ¿Continuar?",
   "Книга, автор, цитата или заметка": "Libro, autor, cita o nota",
+  "Тип пометок": "Tipo de anotación",
+  "Все типы": "Todos los tipos",
   "Корзина": "Papelera",
   "В копию входят и удалённые пометки.": "La copia incluye las anotaciones eliminadas.",
   "Вернуть на полку": "Devolver al estante",

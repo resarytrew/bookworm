@@ -15,6 +15,7 @@ import { adjustScan } from "../src/lib/client/scans.ts";
 import { bookHash, source, chunkSize } from "../src/lib/client/bookSource.ts";
 import { archiveReader, archiveWriter } from "../src/lib/client/archiveFile.ts";
 import { changeGroup, compareSeries, facets, labels, matches, volume } from "../src/lib/client/classification.ts";
+import { filterAnnotations } from "../src/lib/client/annotationFilters.ts";
 
 test("reader routes keep book IDs and imported page numbers in their own URL components", () => {
   assert.equal(readerRoute(true, "a/b?#", 12), "/read/?id=a%2Fb%3F%23#page=12");
@@ -341,6 +342,17 @@ const marks = Object.entries({
   underline: { rects: [[0,.1,.3,.1]] }, highlight: { rects: [[.2,.2,.2,.2]], quote: "Hi" },
 }).map(([type, data]) => ({ type, data, color: "#bb1122", page: 3, id: crypto.randomUUID(), createdAt: new Date().toISOString() }));
 const copy = await backup(book, hash, 12, marks);
+
+test("annotation filters combine type and trash without changing the remaining order", () => {
+  const deleted = { ...marks[0], id: crypto.randomUUID(), deletedAt: new Date().toISOString() };
+  const annotations = [...marks, deleted];
+  assert.deepEqual(filterAnnotations(annotations), annotations.slice(0, -1));
+  assert.deepEqual(filterAnnotations(annotations, "note"), [marks[1]]);
+  assert.deepEqual(filterAnnotations(annotations, "bookmark"), [marks[0]]);
+  assert.deepEqual(filterAnnotations(annotations, "all", true), [deleted]);
+  assert.deepEqual(filterAnnotations(annotations, "highlight", true), []);
+  assert.deepEqual(filterAnnotations(annotations, "pen", true), []);
+});
 
 test("round-trip every mark type, reimport after rename and preserve conflicts", async () => {
   const raw = JSON.stringify(copy);
