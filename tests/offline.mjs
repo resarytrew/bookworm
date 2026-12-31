@@ -391,7 +391,9 @@ async function remoteTest() {
   await button("Back to library").click();
   await button("All annotations").waitFor();
   await button("All annotations").click();
-  await page.getByRole("dialog").getByText(/Bookmark/).first().waitFor();
+  const bookmark = page.getByRole("dialog", { name: "All annotations" })
+    .getByRole("button", { name: /^Bookmark · p\. 1\b/ });
+  await bookmark.waitFor();
   await page.keyboard.press("Escape");
   const replay = Promise.all([
     page.waitForResponse(response => response.request().method() === "PUT" && response.ok()),
@@ -457,7 +459,7 @@ async function remoteTest() {
   assert.equal(await page.evaluate(() => localStorage.getItem("folio.key")), replacement);
   await page.reload();
   await button("All annotations").click();
-  await page.getByRole("dialog").getByText(/Bookmark/).first().waitFor();
+  await bookmark.waitFor();
   console.log("Code change, lost response, reconnect link, retired link rejection and preserved bookmark passed");
   await page.keyboard.press("Escape");
   await button("About Bookworm").click();

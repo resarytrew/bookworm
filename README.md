@@ -35,7 +35,7 @@
 
 ## Key features
 
-[What's new in Bookworm 1.2.0](docs/releases/v1.2.0.md)
+[What's new in Bookworm 1.2.1](docs/releases/v1.2.1.md)
 
 - **3D reading:** Drag a page to turn it, or pull it back halfway. You can adjust the curl, paper texture, lighting and sound.
 - **Bookshelf:** Browse your shelves in 3D, take a closer look at a cover or sort your books into collections.
