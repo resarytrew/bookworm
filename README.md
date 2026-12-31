@@ -30,8 +30,21 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="#library-and-formats">Formats</a> · <a href="#privacy-by-default">Storage and privacy</a> · <a href="#development">Development</a>
+  <a href="#key-features">Key features</a> · <a href="#quick-start">Quick start</a> · <a href="#library-and-formats">Formats</a> · <a href="#privacy-by-default">Storage and privacy</a> · <a href="#development">Development</a>
 </p>
+
+## Key features
+
+- **3D reading** — Turn pages by hand and adjust the page curl, paper texture, lighting and sound.
+- **Virtual bookshelf** — Browse your books in 3D, inspect their covers and organize them into collections.
+- **Calibre and Z-Library** — Browse OPDS catalogs and import books directly from Calibre. Searching and downloading from [Z-Library](docs/zlibrary.md) requires a private Next.js server running `zlib opds` on the same machine.
+- **English text-to-speech** — Listen to English text with eight voices and adjustable playback speed. Speech synthesis runs on your device.
+- **Local OCR** — Recognize text in scanned pages, search it and export a searchable PDF.
+- **Handwritten annotations** — Draw on pages, highlight or underline passages and restore earlier versions of your notes.
+- **Optional sync** — The hosted reader encrypts reading progress, annotations and history on your device with AES-GCM before sending them to Firestore. With self-hosted PostgreSQL sync, the server operator can read this data. Book files stay on your device in both modes.
+- **Offline reading** — Once Bookworm is ready for offline use, reopen it and read your local library without an internet connection.
+- **Multiple formats per book** — Read PDF, EPUB, FB2, TXT and CBZ files and group different formats of the same book under one library entry.
+- **Interactive book map** — Browse page thumbnails, jump to chapters and annotations, or pin a page to peek at a diagram without losing your place.
 
 ## Quick start
 
