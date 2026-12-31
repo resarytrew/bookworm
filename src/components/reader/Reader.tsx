@@ -12,13 +12,14 @@ import {
   List,
   Pin,
   FileText,
+  Headphones,
   Plus,
   Redo2,
   Search,
   Settings,
   Undo2,
 } from "lucide-react";
-import { approval } from "@/lib/client/privacy";
+import { approval, authorized } from "@/lib/client/privacy";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { basePath, cloudCode, watchCloud, getBook as readSnapshot, navigate, patchBook } from "@/lib/client/api";
@@ -47,6 +48,8 @@ import { INK_COLORS, MARK_COLORS, NoteEditor, type NoteDraft } from "./Popovers"
 import ReadingHistory, { HistoryButton, loadTrail, useReadingTrail } from "./ReadingHistory";
 import type { ReadingTrail } from "@/lib/client/readingTrail";
 import ReadingMode from "./ReadingMode";
+import ReadAloud from "./ReadAloud";
+import type { Spoken } from "@/lib/client/narration";
 import NoteHistory from "../NoteHistory";
 import SinglePage from "./SinglePage";
 import HeldPage from "./HeldPage";
@@ -96,6 +99,8 @@ export default function Reader({ id }: { id: string }) {
   const [showSettings, setShowSettings] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reading, setReading] = useState(false);
+  const [narrating, setNarrating] = useState(false);
+  const [spoken, setSpoken] = useState<Spoken | null>(null);
   const [tool, setTool] = useState<Tool>("hand");
   const [toolOptions, setToolOptions] = useState(false);
   const [colors, setColors] = useState<Record<Tool, string>>({
@@ -127,6 +132,7 @@ export default function Reader({ id }: { id: string }) {
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const outbox = useRef<Outbox | null>(null);
   const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [unsafe, setUnsafe] = useState(false);
   const digest = useRef("");
   const position = useRef(1);
@@ -275,8 +281,8 @@ export default function Reader({ id }: { id: string }) {
   useLayoutEffect(() => scene.current?.setAnnotations(notes.list), [notes.list, store]);
   useEffect(() => scene.current?.setTool(tool, colors[tool], width), [tool, colors, width, store]);
   useEffect(() => {
-    scene.current?.setInsets(ui ? 62 : 8, ui ? 118 : 8);
-  }, [ui, store]);
+    scene.current?.setInsets(narrating ? 130 : ui ? 62 : 8, ui ? 118 : 8);
+  }, [ui, store, narrating]);
 
   useEffect(() => applyMix(settings), [settings]);
   const ambience = settings.ambience !== "none" && soundLevel(settings, settings.ambience) > 0
@@ -367,7 +373,7 @@ export default function Reader({ id }: { id: string }) {
     const queue = outbox.current!;
     const retry = window.setInterval(queue.retry, 10000);
     const warn = (event: BeforeUnloadEvent) => {
-      if (queue.unsafe || (queue.pending.size && (navigator.onLine || !crypto.subtle))) event.preventDefault();
+      if (queue.unsafe || (queue.pending.size && (!remoteLibrary() || authorized()) && (navigator.onLine || !crypto.subtle))) event.preventDefault();
     };
     window.addEventListener("online", queue.retry);
     window.addEventListener("beforeunload", warn);
@@ -581,16 +587,33 @@ export default function Reader({ id }: { id: string }) {
       }
     />
   );
+  async function retrySave() {
+    const queue = outbox.current;
+    if (!queue || retrying) return;
+    setRetrying(true);
+    try {
+      const saved = await queue.retry();
+      if (outbox.current === queue) setToast(saved ? tr("Изменения сохранены.") : tr("Повторная попытка не удалась. Изменения остаются в очереди."));
+    } catch {
+      setToast(tr("Повторная попытка не удалась. Изменения остаются в очереди."));
+    } finally {
+      setRetrying(false);
+    }
+  }
   const messages = (
     <>
-      {!online && remoteLibrary() && !unsafe ?
+      {!online && remoteLibrary() && authorized() && !unsafe ?
         <p role="status" className="glass pointer-events-none absolute bottom-24 left-1/2 z-50 w-max max-w-[95%] -translate-x-1/2 rounded-xl p-3 text-sm">
           {tr("Нет сети. После подключения правки отправятся автоматически.")}
-        </p> : failed && <div role="alert" className="glass absolute bottom-24 left-1/2 z-50 flex w-max max-w-[95%] -translate-x-1/2 items-center gap-3 rounded-xl p-3 text-sm">
-        {tr("Есть несохранённые изменения. Можно выгрузить JSON в заметках.")}
-        <button className="btn-gold" onClick={() => outbox.current?.retry()}>{tr("Повторить запись")}</button>
+        </p> : failed && <div role="alert" className="glass absolute bottom-32 left-1/2 z-50 flex w-max max-w-[95%] -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-xl p-3 text-sm">
+        {remoteLibrary() && !unsafe
+          ? tr("Изменения сохранены на устройстве. Синхронизация пока не удалась.")
+          : tr("Есть несохранённые изменения. Можно выгрузить JSON в заметках.")}
+        <button className="btn-gold shrink-0" disabled={retrying} aria-busy={retrying} onClick={retrySave}>
+          {retrying ? tr("Сохраняем данные чтения…") : remoteLibrary() && !unsafe ? tr("Повторить синхронизацию") : tr("Повторить запись")}
+        </button>
       </div>}
-      {toast && <div className="glass rise pointer-events-none absolute left-1/2 top-16 z-40 max-w-[94vw] w-max -translate-x-1/2 rounded-2xl px-4 py-2 text-center text-sm">{toast}</div>}
+      {toast && <div role="status" className={`glass rise pointer-events-none absolute left-1/2 ${narrating && !reading && !sheetOpen ? "top-36" : "top-16"} z-40 max-w-[94vw] w-max -translate-x-1/2 rounded-2xl px-4 py-2 text-center text-sm`}>{toast}</div>}
     </>
   );
   const tools = (
@@ -656,6 +679,13 @@ export default function Reader({ id }: { id: string }) {
       {held && <span className="absolute -bottom-1 rounded-full bg-[#e3c789] px-1 text-[10px] leading-3 text-[#302416]">{held}</span>}
     </button>
   );
+  const listen = <button className="icon-btn" data-on={narrating} title={tr("Читать вслух")}
+    aria-label={tr("Читать вслух")} aria-expanded={narrating} onClick={() => setNarrating(v => !v)}>
+    <Headphones size={18}/>
+  </button>;
+  const view = sheetOpen ? "sheet" : reading ? "text" : "book";
+  const player = store && narrating && !leaving && <ReadAloud key={view} store={store} scene={scene}
+    page={page} onPage={setPage} onLine={setSpoken} mode={view} close={() => setNarrating(false)} />;
   const counter = single
     ? `${page}`
     : [left, left + 1].filter((n) => n >= 1 && n <= (store?.count ?? 0)).join("–");
@@ -753,6 +783,7 @@ export default function Reader({ id }: { id: string }) {
             <div className="flex w-[min(520px,92vw)] items-center gap-2 text-xs text-white/75">
               {mapButton}
               {!reading && !sheetOpen && historyButton}
+              {!reading && !sheetOpen && listen}
               <input
                 type="range"
                 className="opacity-60 hover:opacity-100"
@@ -788,9 +819,10 @@ export default function Reader({ id }: { id: string }) {
             </div>
           </div>
 
+          {!sheetOpen && player}
           {sheetOpen && (
-            <SinglePage historyButton={historyButton} store={store} bookKey={book.sha256 || id} page={page} onPage={setPage}
-              tools={{ tool, color: colors[tool], width, haptics: settings.haptics, marks: notes.list,
+            <SinglePage historyButton={<>{listen}{historyButton}</>} store={store} bookKey={book.sha256 || id} page={page} onPage={setPage}
+              tools={{ tool, color: colors[tool], width, haptics: settings.haptics, marks: notes.list, spoken,
                 onCreate: createMark, onErase: aid => commit(aid, null), onNote: setNote }}
               toolbar={<>
                 {toolPalette && <div className="absolute bottom-16 z-10 min-[960px]:bottom-auto min-[960px]:top-16">{toolPalette}</div>}
@@ -802,6 +834,7 @@ export default function Reader({ id }: { id: string }) {
                 setToolOptions(false);
                 scene.current?.goTo(page, true);
               }}>
+              {player}
               {messages}
             </SinglePage>
           )}
@@ -809,7 +842,8 @@ export default function Reader({ id }: { id: string }) {
             <ReadingMode
               key={textVersion}
               trail={trail}
-              pinButton={<>{pinButton}{mapButton}{historyButton}</>}
+              spoken={spoken}
+              pinButton={<>{pinButton}{mapButton}{historyButton}{listen}</>}
               store={store}
               start={page}
               settings={settings}

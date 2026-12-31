@@ -54,6 +54,16 @@ To keep a diagram handy while you read, press **F** on its page. Turn a few page
   <a href="docs/images/book-map.png"><img src="docs/images/book-map-thumb.jpg" width="48%" alt="The book map groups facing pages and shows the current page"></a>
 </p>
 
+### Read aloud with Tiny Voca English
+
+Open an English book, select the **headphones** beside the page slider and press **Play**. Bookworm highlights the current sentence and turns the pages for you. In text mode, it scrolls along with the narration. For scanned pages, run [English OCR](#search-scanned-books) first.
+
+The [Tiny Voca English](https://huggingface.co/oddadmix/tiny-voca-english) text-to-speech (TTS) model offers eight voices across four styles — Story, Assistant, News and Promo. Choose a speed from 0.75× to 1.5×. Changing the voice or speed restarts the current sentence, immediately during playback or when you resume from pause.
+
+The first playback downloads about **40 MB** from the Bookworm host, including the 21.4 MB ONNX model, pronunciation dictionary and WebAssembly runtime. The installed app caches these files for offline reading. Speech is generated on your CPU, and the text and audio stay in your browser.
+
+The model supports English only. Bookworm currently spells out unfamiliar words, reads numbers digit by digit and splits sentences at page breaks. See the [reading guide](docs/reading.md#read-aloud) for playback controls and the [model card](https://huggingface.co/oddadmix/tiny-voca-english#license) for the Apache 2.0 license and dictionary credits.
+
 ### Search scanned books
 
 Open **Search → Recognize scans** and choose the visible pages or the whole book. You can keep reading while Bookworm recognizes the text. Search for a phrase, copy a selection or highlight words on the original scan.
@@ -123,6 +133,10 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). To test offline installation, use a production build.
 
+For a local production preview, run `npm run build` and `npm run preview:local`. Open [127.0.0.1:3000](http://127.0.0.1:3000). This single-process preview binds to loopback and keeps sync data in `.folio-db-preview/`, separate from the development database. It ignores `DATABASE_URL`. Hosted deployments should use `npm start` with PostgreSQL.
+
+The first development start or build downloads the pinned [Tiny Voca English](https://huggingface.co/oddadmix/tiny-voca-english) model and dictionary, checks their SHA-256 digests and stores them in `prototype/tts/assets/`. Subsequent builds reuse those files. Readers download the voice pack only when they start [Read aloud](docs/reading.md#read-aloud).
+
 | Command | What it checks or builds |
 | --- | --- |
 | `npm test` | [Reader and backup](tests/reader.test.mjs), [annotation](tests/annotation.test.mjs), [translation](tests/language.test.mjs) and [update](tests/updates.test.mjs) tests |
@@ -146,6 +160,7 @@ Bookworm uses Next.js and React for the library and reading tools. Three.js rend
 | [Layout](src/lib/client/books.ts) | PDF.js preserves PDF pages. The [layout engine](src/lib/client/flow.ts) paginates EPUB, FB2 and TXT. Each CBZ image becomes a page. |
 | [Render](src/lib/client/pageStore.ts) | Compose pages and marks on canvases, then use them as textures on the [turning sheets](src/lib/three/BookScene.ts). |
 | [Recognize text](src/lib/client/ocr.ts) | Run Tesseract.js in browser workers. Search a scan, highlight text or [export a searchable PDF](docs/reading.md#export-a-searchable-pdf). |
+| [Read aloud](src/lib/client/narration.ts) | Map sentences to page coordinates, synthesize the next sentence in a [worker](prototype/tts/worker.mjs) with ONNX Runtime Web and play 24 kHz audio through Web Audio. |
 
 [Explore the architecture](docs/architecture.md) · [Page geometry](src/lib/three/pageShape.ts) · [Reader controls](src/components/reader/Reader.tsx)
 

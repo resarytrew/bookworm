@@ -5,6 +5,7 @@ import { Type, X } from "lucide-react";
 import type { ReadingTrail } from "@/lib/client/readingTrail";
 import { ReactNode, useLayoutEffect, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PageStore } from "@/lib/client/pageStore";
+import type { Spoken } from "@/lib/client/narration";
 import { findRange, paragraphs, type Word } from "@/lib/client/pdf";
 import { toolTouch } from "@/lib/client/sound";
 import { FONTS, PAPERS, Settings } from "@/lib/client/settings";
@@ -32,23 +33,26 @@ function textRange(a: Annotation, words: Word[]): [number, number] | null {
   return index < 0 ? findRange(words, quote) : [index, index + parts.length - 1];
 }
 
-function marked(block: Block, notes: { a: Annotation; range: [number, number] }[]): ReactNode[] {
+function marked(block: Block, notes: { a: Annotation; range: [number, number] }[], spoken?: Spoken): ReactNode[] {
   const { text, spans } = block;
   const ranges = notes.flatMap(({ a, range }) => {
     const covered = spans.filter(s => s.index >= range[0] && s.index <= range[1]);
     return covered.length ? [{ at: covered[0].start, end: covered.at(-1)!.end, a }] : [];
   });
-  const cuts = [...new Set([0, text.length, ...ranges.flatMap(r => [r.at, r.end])])].sort((a, b) => a - b);
+  const activeWords = spoken && spans.filter(s => s.index >= spoken.from && s.index <= spoken.to);
+  const speech = activeWords?.length ? [activeWords[0].start, activeWords.at(-1)!.end] : [];
+  const cuts = [...new Set([0, text.length, ...speech, ...ranges.flatMap(r => [r.at, r.end])])].sort((a, b) => a - b);
   return cuts.slice(1).map((end, i) => {
     const start = cuts[i];
     const active = ranges.filter(r => r.at <= start && r.end >= end);
     const highlight = active.findLast(r => r.a.type === "highlight");
     const line = active.findLast(r => r.a.type === "underline");
     const value = text.slice(start, end);
-    if (!line && !highlight) return value;
+    const playing = start >= speech[0] && end <= speech[1];
+    if (!line && !highlight && !playing) return value;
     return (
-      <mark key={start} style={{
-        background: highlight ? highlight.a.color + "77" : "none", color: "inherit", borderRadius: 3,
+      <mark key={start} data-spoken={playing || undefined} style={{
+        background: playing ? "#f6bd3c80" : highlight ? highlight.a.color + "77" : "none", color: "inherit", borderRadius: 3,
         textDecoration: line ? "underline " + (line.a.data.style === "wavy" ? "wavy 1.5px " : "2px ") + line.a.color : undefined,
         textUnderlineOffset: 4,
       }}>{value}</mark>
@@ -88,11 +92,15 @@ function selectedWords(root: HTMLElement, range: Range, store: PageStore) {
   return result;
 }
 
-function PageText({ n, store, notes, settings }: { n: number; store: PageStore; notes: Annotation[]; settings: Settings }) {
+function PageText({ n, store, notes, settings, spoken }: { n: number; store: PageStore; notes: Annotation[]; settings: Settings; spoken?: Spoken }) {
   const { tr } = useLanguage();
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [image, setImage] = useState<HTMLCanvasElement>();
   const page = useRef<HTMLCanvasElement>(null);
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (spoken) section.current?.querySelector("[data-spoken]")?.scrollIntoView({ block: "center" });
+  }, [spoken, blocks]);
   const { scanEnabled, scanColors, scanContrast, scanBackground, paper } = settings;
   useEffect(() => {
     if (!image || !page.current) return;
@@ -128,16 +136,16 @@ function PageText({ n, store, notes, settings }: { n: number; store: PageStore; 
     return range ? [{ a, range }] : [];
   });
   return (
-    <section data-page={n} data-ready={!!blocks?.length || !!image} className="min-h-40">
+    <section ref={section} data-page={n} data-ready={!!blocks?.length || !!image} className="min-h-40">
       {blocks === null && <p className="animate-pulse opacity-30">{tr("Перепечатываем страницу…")}</p>}
       {blocks?.map((b, i) =>
         b.heading ? (
           <h3 data-block={i} key={i} className="mb-4 mt-8 text-center text-[1.3em] font-semibold leading-snug">
-            {marked(b, marks)}
+            {marked(b, marks, spoken)}
           </h3>
         ) : (
           <p data-block={i} key={i} className="indent-[1.6em]" style={{ hyphens: "auto" }}>
-            {marked(b, marks)}
+            {marked(b, marks, spoken)}
           </p>
         ),
       )}
@@ -160,6 +168,7 @@ function PageText({ n, store, notes, settings }: { n: number; store: PageStore; 
 }
 
 export default function ReadingMode({
+  spoken,
   trail,
   pinButton,
   store,
@@ -171,6 +180,7 @@ export default function ReadingMode({
   onPage,
   onHighlight,
 }: {
+  spoken: Spoken | null;
   store: PageStore;
   start: number;
   trail: ReadingTrail | null;
@@ -193,7 +203,10 @@ export default function ReadingMode({
   const [sel, setSel] = useState<SelectionPart[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const paper = PAPERS[settings.paper];
-  useEffect(() => onPage(page), [onPage, page]);
+  // A short page can be entirely visible without generating a scroll event.
+  // Keep it mounted and retain the spoken page number after stopping playback.
+  if (spoken && spoken.page !== page) setPage(spoken.page);
+  if (spoken && spoken.page > to) setTo(Math.min(store.count, spoken.page + 2));
 
   useEffect(() => {
     const change = () => {
@@ -236,7 +249,9 @@ export default function ReadingMode({
       const r = s.getBoundingClientRect();
       if (r.top > line || r.bottom <= line || s.dataset.ready !== "true") continue;
       const n = Number(s.dataset.page);
+      if (spoken) break;
       setPage(n);
+      onPage(n);
       if (trail) {
         const block = Array.from(s.querySelectorAll<HTMLElement>("[data-block]")).find(b => {
           const box = b.getBoundingClientRect();
@@ -281,7 +296,7 @@ export default function ReadingMode({
             </button>
           )}
           {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) => (
-            <PageText key={language + n} n={n} store={store} settings={settings} notes={annotations.filter((a) => a.page === n)} />
+            <PageText key={language + n} n={n} store={store} settings={settings} spoken={spoken?.page === n ? spoken : undefined} notes={annotations.filter((a) => a.page === n)} />
           ))}
           {to < store.count ? (
             <button className="mx-auto block cursor-pointer text-sm underline opacity-60" onClick={() => setTo((t) => Math.min(store.count, t + 3))}>
@@ -301,7 +316,7 @@ export default function ReadingMode({
           {pinButton}
         </div>
         <span className="glass rounded-full px-4 py-2 text-sm text-white max-[360px]:px-1 max-[360px]:text-xs">
-          {page} / {store.count}
+          {spoken?.page ?? page} / {store.count}
         </span>
         <div className="glass pointer-events-auto flex rounded-full">
           <SoundButton s={settings} update={update} />

@@ -131,6 +131,19 @@ export default function SinglePage({ historyButton, store, bookKey, page, onPage
     target.current = null;
   }, [page]);
 
+  useLayoutEffect(() => {
+    const line = tools.spoken;
+    const el = viewport.current;
+    if (!el || !line || line.page !== page) return;
+    const word = store.cachedWords(page)[line.from];
+    const sheet = el.firstElementChild;
+    if (!word || !sheet) return;
+    const top = word.y * sheet.clientHeight;
+    if (top < el.scrollTop || top > el.scrollTop + el.clientHeight - 130) {
+      el.scrollTop = top - el.clientHeight * .3;
+    }
+  }, [tools.spoken, page, store]);
+
   return <dialog ref={dialog} aria-label={tr("Одна страница")} onCancel={e => { e.preventDefault(); dismiss(); }}
     onKeyDown={e => {
       const shortcut = TOOL_KEYS[e.code];

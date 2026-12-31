@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .folio-db/
+.folio-db-preview/
 *.tsbuildinfo
 next-env.d.ts
 .env*
@@ -11,3 +12,4 @@ site/out/
 public/pdfjs/
 public/sw.js
 public/ocr/
+public/tts/

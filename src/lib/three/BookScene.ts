@@ -337,6 +337,8 @@ export class BookScene {
   }
 
   /** Номер страницы, который считается «текущим». */
+  get turning() { return this.sheets.length > 0; }
+
   get currentPage() {
     const l = this.spread * 2;
     const r = l + 1;

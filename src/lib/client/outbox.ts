@@ -16,7 +16,7 @@ export const hasPendingEdits = () => unsettled > 0;
 export class Outbox {
   onSettled?: (edit: Edit, result?: WriteAction) => void;
   pending = new Map<string, Edit>();
-  private running = new Set<string>();
+  private running = new Map<string, Promise<void>>();
   private failed = new Set<string>();
   private journal: Journal;
   private send: (edit: Edit) => Promise<WriteAction | undefined>;
@@ -26,10 +26,13 @@ export class Outbox {
   private disk = new Map<string, Promise<void>>();
   revision = 0;
 
-  constructor(journal: Journal, send: (edit: Edit) => Promise<WriteAction | undefined>, changed: (failed: boolean, unsafe: boolean) => void) {
+  private canSend: () => boolean;
+  constructor(journal: Journal, send: (edit: Edit) => Promise<WriteAction | undefined>, changed: (failed: boolean, unsafe: boolean) => void,
+    canSend: () => boolean = () => true) {
     this.journal = journal;
     this.send = send;
     this.changed = changed;
+    this.canSend = canSend;
   }
 
   // Disk writes must not wait for a slow or offline network request.
@@ -63,17 +66,31 @@ export class Outbox {
     void this.flush(edit.key);
   }
 
-  retry = () => {
-    for (const key of this.pending.keys()) void this.flush(key);
+  retry = async () => {
+    // A manual retry can coincide with the online event or the retry timer.
+    // Wait for the same writes instead of reporting completion immediately.
+    await Promise.all(Array.from(this.pending.keys(), key => this.flush(key)));
+    return this.failed.size === 0 && this.pending.size === 0;
   };
 
-  private async flush(key: string) {
-    if (this.running.has(key)) return;
-    this.running.add(key);
+  private flush(key: string) {
+    const active = this.running.get(key);
+    if (active) return active;
+    const task = this.drain(key);
+    this.running.set(key, task);
+    return task;
+  }
+
+  private async drain(key: string) {
     try {
       while (this.pending.has(key)) {
         await this.disk.get(key);
         const edit = this.pending.get(key)!;
+        // Keep the durable journal for a future opt-in. Pausing is not a failed write.
+        if (!this.canSend()) {
+          if (!this.writing.has(key) && this.failed.delete(key)) this.changed(this.failed.size > 0, this.unsafe);
+          return;
+        }
         let result: WriteAction | undefined;
         try {
           result = await this.send(edit);

@@ -69,7 +69,7 @@ export async function createJournal(id: string, status: (failed: boolean, unsafe
       if (next) next();
       else slots++;
     }
-  }, (failed, unsafe) => status(failed, unsafe || !durable));
+  }, (failed, unsafe) => status(failed, unsafe || !durable), () => owner === "browser" || authorized());
   const range = IDBKeyRange.bound(address(""), address("\uffff"));
   const rows = durable ? await (await db).getAll("edits", range) : [];
   const edits: Edit[] = await Promise.all(rows.map(async row => key

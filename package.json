@@ -4,6 +4,9 @@
   "license": "MIT",
   "private": true,
   "scripts": {
+    "predev": "node tts-assets.mjs",
+    "prebuild": "node tts-assets.mjs",
+    "prebuild:pages": "node tts-assets.mjs",
     "postinstall": "node pdf-assets.mjs",
     "build:private": "node site/private.mjs",
     "build:pages": "node site/assets.mjs && next build site && node offline-build.mjs --pages",
@@ -12,6 +15,7 @@
     "dev": "next dev",
     "build": "next build && node offline-build.mjs",
     "start": "next start",
+    "preview:local": "node preview-local.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "notices": "node notices.mjs"
@@ -41,6 +45,7 @@
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "next": "16.4.6",
+    "onnxruntime-web": "1.31.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "8.20.0",

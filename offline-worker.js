@@ -67,6 +67,20 @@ self.addEventListener("fetch", event => {
   url.search = "";
   const path = url.href.slice(scope.length);
   const navigation = req.mode === "navigate";
+  // Install the English voice pack only when the reader requests it.
+  if (/^tts\/v1\/(worker\.mjs|ort\.wasm\.min\.mjs|ort-wasm-simd-threaded\.(mjs|wasm)|model\.(json|onnx)|lexicon\.tsv)$/.test(path)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(nameForBuild);
+      const hit = await cache.match(url.href, { ignoreVary: true });
+      if (hit) return hit;
+      const response = await network(req);
+      if (response.ok && !response.redirected) {
+        try { await cache.put(url.href, response.clone()); } catch { /* Storage full */ }
+      }
+      return response;
+    })());
+    return;
+  }
   if (!urls.has(url.href) && path.startsWith("_next/static/")) {
     event.respondWith((async () => {
       for (const key of (await caches.keys()).reverse()) {

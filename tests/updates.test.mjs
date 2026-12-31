@@ -26,6 +26,43 @@ test("an update waits for the last queued revision even after leaving the reader
   assert.ok(!hasPendingEdits());
 });
 
+test("manual retry waits for an active save and reports the final outcome", async () => {
+  let attempts = 0;
+  let unblock;
+  const gate = new Promise(resolve => { unblock = resolve; });
+  const queue = new Outbox({ put: async () => {}, remove: async () => {} }, async () => {
+    if (++attempts === 1) throw Error("unavailable");
+    await gate;
+  }, () => {});
+  queue.add({ key: "page", value: 8 });
+  assert.equal(await queue.retry(), false);
+  const automatic = queue.retry();
+  const manual = queue.retry();
+  unblock();
+  assert.deepEqual(await Promise.all([automatic, manual]), [true, true]);
+  assert.equal(attempts, 2);
+  assert.equal(queue.pending.size, 0);
+});
+
+test("paused sync journals changes without warnings and replays only on resume", async () => {
+  let allowed = false;
+  const disk = new Map(), sent = [], failures = [];
+  const queue = new Outbox({
+    put: async edit => disk.set(edit.key, edit),
+    remove: async key => disk.delete(key),
+  }, async edit => { sent.push(edit.value); }, failed => failures.push(failed), () => allowed);
+  queue.add({ key: "page", value: 8 });
+  await queue.retry();
+  assert.equal(disk.get("page").value, 8);
+  assert.equal(queue.unsafe, false);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(failures, []);
+  allowed = true;
+  assert.equal(await queue.retry(), true);
+  assert.deepEqual(sent, [8]);
+  assert.equal(disk.size, 0);
+});
+
 test("durable offline edits do not block updates while the server is down", async () => {
   let notify;
   const failed = new Promise(resolve => { notify = resolve; });

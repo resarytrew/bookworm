@@ -34,6 +34,8 @@ for (const group of ["dependencies", "devDependencies"]) {
   }
 }
 
+include("onnxruntime-web", "prototype/tts/LICENSE.onnxruntime");
+lines.push("", "Tiny Voca English (Apache-2.0) and CMUdict notices: tts/v1/LICENSE and tts/v1/LICENSE.cmudict");
 for (const dir of ["cmaps", "standard_fonts", "wasm"]) {
   const path = "pdfjs-dist/" + dir;
   for (const file of readdirSync("node_modules/" + path).sort()) {

@@ -38,6 +38,8 @@ firebase@13.5.1 — Apache-2.0
 idb@8.0.4 — ISC
 lucide-react@1.96.0 — ISC
 next@16.4.6 — MIT
+onnxruntime-web@1.31.1 — MIT
+  Package metadata: https://www.npmjs.com/package/onnxruntime-web/v/1.31.1
 pdf-lib@1.17.1 — MIT
 pdfjs-dist@6.5.438 — Apache-2.0
 pg@8.20.0 — MIT
@@ -62,6 +64,8 @@ playwright-core@1.66.1 — Apache-2.0
 postcss@8.5.23 — MIT
 tailwindcss@4.1.17 — MIT
 typescript@5.9.3 — Apache-2.0
+
+Tiny Voca English (Apache-2.0) and CMUdict notices: tts/v1/LICENSE and tts/v1/LICENSE.cmudict
 
 ========================================================================
 @electric-sql/pglite@0.6.4/LICENSE
@@ -1700,6 +1704,31 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
 
 END OF TERMS AND CONDITIONS
+
+========================================================================
+onnxruntime-web
+
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ========================================================================
 pdfjs-dist/cmaps/LICENSE

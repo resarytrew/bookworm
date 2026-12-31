@@ -13,7 +13,7 @@ async function openLocalDb() {
     import("drizzle-orm/pglite"),
     import("drizzle-orm/pglite/migrator"),
   ]);
-  const client = new PGlite(resolve(".folio-db"));
+  const client = new PGlite(resolve(process.env.BOOKWORM_LOCAL_PREVIEW === "1" ? ".folio-db-preview" : ".folio-db"));
   try {
     const db = drizzleLocal(client);
     await migrate(db, { migrationsFolder: resolve("drizzle") });
@@ -31,7 +31,7 @@ export async function getDb() {
     return drizzle(pool);
   }
 
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production" && process.env.BOOKWORM_LOCAL_PREVIEW !== "1") {
     throw new Error("DATABASE_URL is required in production");
   }
 

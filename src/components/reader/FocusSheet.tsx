@@ -11,6 +11,7 @@ import type { Annotation } from "@/lib/types";
 import type { NoteDraft } from "./Popovers";
 
 export interface SheetTools {
+  spoken?: import("@/lib/client/narration").Spoken | null;
   tool: Tool;
   color: string;
   width: number;
@@ -63,7 +64,7 @@ export default function FocusSheet({ store, page, zoom, tools, onTap, onTurn }: 
     return () => { stopped = true; paint.current = null; };
   }, [store, page]);
 
-  useEffect(() => { paint.current?.(); }, [marks]);
+  useEffect(() => { paint.current?.(); }, [marks, tools.spoken]);
   useEffect(() => () => {
     gesture.current?.feedback?.stop();
     gesture.current = null;

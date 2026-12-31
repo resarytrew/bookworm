@@ -15,7 +15,7 @@ const types = {
 // Chrome disables PWA installation in incognito contexts. Use a temporary profile.
 const context = await chromium.launchPersistentContext("", { channel: "chrome", args: ["--enable-unsafe-swiftshader", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"],
   viewport: process.env.BOOKWORM_TOUCH ? { width: 412, height: 860 } : { width: 940, height: 680 },
-  hasTouch: !!process.env.BOOKWORM_TOUCH, reducedMotion: "reduce" });
+  hasTouch: !!process.env.BOOKWORM_TOUCH, reducedMotion: process.env.BOOKWORM_TTS && !process.env.BOOKWORM_TOUCH ? "no-preference" : "reduce" });
 const errors = [];
 async function profile(handler, path = "/") {
   let disconnected = false;
@@ -156,6 +156,65 @@ async function updateTest() {
   assert.equal(requests, 5);
   api.close();
   console.log("Update and release checks passed");
+}
+
+async function narrationTest() {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  for (const line of ["The morning was quiet. The sun was rising.", "A red bird began to sing.", "The wind moved through the trees.", "The book was open."]) {
+    pdf.addPage([480, 650]).drawText(line, { x: 35, y: 490, size: 16 });
+  }
+  const { page, button, offline, close } = await staticProfile();
+  await page.locator("input[type=file]").first().setInputFiles({
+    name: "Story.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()),
+  });
+  await button("Open book").waitFor();
+  await button("Remind me in a week").click();
+  await button("Open book").click();
+  const panel = page.locator('section[aria-label="Tiny Voca English"]');
+  const play = panel.getByRole("button", { name: "Read aloud" });
+  await button("Read aloud").click();
+  await play.click();
+  await button("Pause").click();
+  await offline(true);
+  const voice = panel.getByLabel("Voice");
+  const speed = panel.getByLabel("Speed");
+  await voice.selectOption("5");
+  await speed.selectOption("1.15");
+  await panel.getByRole("button", { name: "Continue reading" }).click();
+  const slider = page.locator('input[type=range][max="4"]');
+  await page.waitForFunction(() => document.querySelector('input[type=range][max="4"]')?.value === "4");
+  await play.waitFor();
+  assert.equal(await slider.inputValue(), "4");
+  await page.keyboard.press("Home");
+  await button("Reading mode").click();
+  await play.click();
+  const highlight = page.locator("mark[data-spoken]").first();
+  await highlight.waitFor();
+  assert.equal(await highlight.innerText(), "The morning was quiet.");
+  await page.locator("mark[data-spoken]", { hasText: "The sun was rising." }).waitFor();
+  await button("Pause").click();
+  await voice.selectOption("3");
+  await speed.selectOption("0.75");
+  await panel.getByRole("button", { name: "Continue reading" }).click();
+  await button("Pause").waitFor();
+  assert.equal(await highlight.innerText(), "The sun was rising.");
+  await voice.selectOption("6");
+  await button("Pause").waitFor();
+  assert.equal(await voice.inputValue(), "6");
+  assert.equal(await highlight.innerText(), "The sun was rising.");
+  await page.locator('[data-page="2"] mark[data-spoken]').waitFor();
+  await button("Stop").click();
+  await highlight.waitFor({ state: "hidden" });
+  await button("Back to book").click();
+  await button("Single page").click();
+  await play.click();
+  await button("Pause").waitFor();
+  await page.getByRole("dialog").getByText("3 / 4", { exact: true }).waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Previous page" }).click();
+  await play.waitFor();
+  await close();
+  console.log("Read aloud, automatic turns, offline replay and sentence highlighting passed");
 }
 
 async function localTest() {
@@ -426,7 +485,9 @@ async function remoteTest() {
 }
 
 try {
-  if (process.env.BOOKWORM_LARGE_DIR) {
+  if (process.env.BOOKWORM_TTS) {
+    await narrationTest();
+  } else if (process.env.BOOKWORM_LARGE_DIR) {
     const { largeBooks } = await import("./large-books.mjs");
     if (process.env.BOOKWORM_ENCRYPTED) {
       const app = next({ dev: false });

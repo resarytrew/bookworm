@@ -13,6 +13,14 @@
 
 ![The Art of Slow Reading selected on the illuminated bookshelf](images/library.png)
 
+## Read aloud
+
+Open an English book and select the headphones near the page slider. Choose a voice and speed, then press **Play**. The first use downloads about 40 MB from the Bookworm host. The installed app caches these files for offline use. Book text and audio stay on the device.
+
+Reading starts at the top of the current page. A temporary highlight follows the sentence. Bookworm turns the page or scrolls the text automatically. Changing the voice or speed restarts the highlighted sentence. If paused, the change takes effect when you resume. Turning a page manually or switching reading modes stops playback.
+
+[Tiny Voca English](https://huggingface.co/oddadmix/tiny-voca-english) runs locally on the CPU. The pronunciation dictionary spells unfamiliar words letter by letter and reads numbers digit by digit. Sentences spanning a page break are spoken in two parts. For scans, run English OCR first.
+
 ## Resume reading
 
 Open the same book again in this browser to resume. In text view, Bookworm remembers the paragraph near the upper third of the screen and your position within it. In single-page view it restores the zoom and scroll position. In the 3D book it restores the zoom and pan. A brief highlight helps you find your place when motion is enabled. A link to a specific page or a different page received from sync takes precedence.

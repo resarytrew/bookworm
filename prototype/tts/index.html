@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookworm · Чтение вслух</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+<header><strong>Bookworm</strong><span>Лаборатория &nbsp; / &nbsp; 01</span></header>
+<h1>Чтение вслух</h1>
+<p>Tiny Voca English &nbsp; · &nbsp; На этом устройстве &nbsp; · &nbsp; CPU</p>
+<section>
+<label for="text">Английский текст <small id="count"></small></label>
+<textarea id="text" lang="en" maxlength="3000" spellcheck="false">It was a quiet morning in the old library. A little light came through the window and fell across the open book. As I turned the page, I heard the sound of the sea.</textarea>
+<div class="controls">
+<div><label for="voice">Голос</label>
+<select id="voice">
+<option value="4">Рассказ · женский</option><option value="5">Рассказ · мужской</option>
+<option value="0">Ассистент · женский</option><option value="1">Ассистент · мужской</option>
+<option value="2">Новости · женский</option><option value="3">Новости · мужской</option>
+<option value="6">Реклама · женский</option><option value="7">Реклама · мужской</option>
+</select></div>
+<div><label for="speed">Темп <output id="rate">1.00×</output></label>
+<input id="speed" type="range" min="0.75" max="1.5" step="0.05" value="1"></div>
+<button disabled id="run">Озвучить</button>
+</div>
+<div role="status" id="status">Загружаем модель…</div>
+<div id="result" hidden>
+<audio controls id="player"></audio>
+<footer><span id="stats"></span><a id="save" download="bookworm.wav">Скачать WAV</a></footer>
+</div>
+<div id="warning"></div>
+</section>
+<p>Текст остаётся в браузере. Числа читаются по цифрам, незнакомые слова — по буквам.</p>
+</main>
+<script type="module" src="./app.mjs"></script>
+</html>

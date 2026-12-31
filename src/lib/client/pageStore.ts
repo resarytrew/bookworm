@@ -109,6 +109,7 @@ export class PageStore {
   private annotations: Annotation[] = [];
   private draft: Annotation | null = null;
   private flash: { page: number; rects: Rect[] } | null = null;
+  private speech: { page: number; rects: Rect[] } | null = null;
   private pinned = new Set<number>();
   private queue: number[] = [];
   private rendering = false;
@@ -200,6 +201,12 @@ export class PageStore {
     this.draft = draft;
     if (prev !== undefined) this.invalidate(prev);
     if (draft && draft.page !== prev) this.invalidate(draft.page);
+  }
+
+  setSpeech(value: { page: number; rects: Rect[] } | null) {
+    this.invalidate(this.speech?.page ?? -1);
+    this.speech = value;
+    this.invalidate(value?.page ?? -1);
   }
 
   setFlash(flash: { page: number; rects: Rect[] } | null) {
@@ -375,9 +382,11 @@ export class PageStore {
     const sheet = { n, raw, canvas: makeCanvas(this.W, this.H), dirty: true, inked: null };
     let lastMarks: Annotation[] | undefined;
     let lastDraft: Annotation | null = null;
+      let lastSpeech = this.speech;
     let lastPaper: string | undefined;
     return () => {
-      if (lastMarks !== this.annotations || lastPaper !== this.styleKey || lastDraft !== this.draft) {
+        if (lastMarks !== this.annotations || lastPaper !== this.styleKey || lastDraft !== this.draft || lastSpeech !== this.speech) {
+          lastSpeech = this.speech;
         if (lastPaper !== this.styleKey) sheet.inked = null;
         this.compose(sheet);
         lastDraft = this.draft;
@@ -659,6 +668,13 @@ export class PageStore {
         ctx.lineTo(x, H * 0.075);
         ctx.fill();
       }
+      ctx.restore();
+    }
+    if (!preview && this.speech?.page === n) {
+      ctx.save();
+      ctx.globalCompositeOperation = dark ? "screen" : "multiply";
+      ctx.fillStyle = dark ? "#876829" : "#ffe07d";
+      for (const [x, y, w, h] of this.speech.rects) ctx.fillRect(x * W - 2, y * H - 1, w * W + 4, h * H + 2);
       ctx.restore();
     }
     if (!preview && this.flash?.page === n) {
