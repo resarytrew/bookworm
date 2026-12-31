@@ -1,68 +1,65 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { librarySpine } from "@/lib/client/binding";
-import { makeCanvas } from "@/lib/client/textures";
+import { giltCover, jacket } from "@/lib/client/binding";
+import { frontCover, makeCanvas } from "@/lib/client/textures";
+import { coverMaterial } from "./bookMaterials";
 import type { BookMeta } from "@/lib/types";
 
-type Volume = { group: THREE.Group; material: THREE.MeshStandardMaterial; lift: number };
-const grain = (canvas: HTMLCanvasElement) => {
+type Volume = {
+  group: THREE.Group;
+  art: THREE.MeshStandardMaterial;
+  cloth: THREE.MeshStandardMaterial;
+  lift: number;
+};
+
+function texture(canvas: HTMLCanvasElement) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
-};
-
-function spineShape() {
-  const face = new THREE.PlaneGeometry(1, 1, 12, 32);
-  const p = face.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = 2 * p.getX(i);
-    const cord = Math.abs(p.getY(i)) === .40625 ? .04 : 0;
-    p.setZ(i, (1 - x * x) * (.14 + cord));
-  }
-  face.computeVertexNormals();
-  return face;
 }
 
-// One perspective camera and one WebGL context for the entire scrollable cabinet.
-// A CSS pixel is one world unit at the front edge of a shelf (z = 0).
+// The room plane and the DOM hit targets share a projection at z=0.
+// Camera movement changes the perspective of the book blocks independently.
 export class BookcaseScene {
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(35, 1, 1, 16000);
+  private camera = new THREE.PerspectiveCamera();
   private volumes = new Map<string, Volume>();
-  private rows: THREE.Group[] = [];
-  private box = new RoundedBoxGeometry(1, 1, 1, 1, .035);
-  private face = spineShape();
-  private walnut: THREE.Texture;
-  private wood: THREE.MeshStandardMaterial;
-  private trim = new THREE.MeshStandardMaterial({ color: "#b7884e", metalness: .2 });
-  private binding = new THREE.MeshStandardMaterial({ color: "#281613" });
-  private paper = new THREE.MeshStandardMaterial({ color: "#af9572" });
+  private box = new RoundedBoxGeometry(1, 1, 1, 2, .024);
+  private plane = new THREE.PlaneGeometry();
+  private room = new THREE.Mesh(this.plane, new THREE.MeshBasicMaterial());
+  private paper = new THREE.MeshStandardMaterial({ color: "#d3b98e" });
+  private shade = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
   private light = new THREE.DirectionalLight();
-  private ambient = new THREE.HemisphereLight("#ffe6ca", "#c6946b", 1.4);
+  private ambient = new THREE.HemisphereLight("#ffe6ca", "#c6946b", 1.6);
+  private changes: MutationObserver;
   private observer: ResizeObserver;
   private motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private frame = 0;
   private disposed = false;
   private lit = true;
   private last = 0;
+  private scale = 1;
+  private shift = 0;
+  private flight = { start: 0, scale: 1, shift: 0, toScale: 1, toShift: 0 };
 
   constructor(private renderer: THREE.WebGLRenderer, private host: HTMLElement, private books: Map<string, BookMeta>) {
-    this.walnut = new THREE.TextureLoader().load((process.env.NEXT_PUBLIC_BOOKWORM_PATH || "") + "/walnut.png", this.wake);
-    this.walnut.colorSpace = THREE.SRGBColorSpace;
-    this.walnut.wrapS = THREE.MirroredRepeatWrapping;
-    this.walnut.repeat.set(2.5, .19);
-    this.walnut.anisotropy = 4;
-    this.wood = new THREE.MeshStandardMaterial({ map: this.walnut, roughness: .55 });
-    this.light.position.set(-.72, .75, 1);
-    this.scene.add(this.light, this.ambient);
+    const url = (process.env.NEXT_PUBLIC_BOOKWORM_PATH || "") + "/study.webp";
+    const image = new THREE.TextureLoader().load(url, this.wake);
+    image.colorSpace = THREE.SRGBColorSpace;
+    this.room.material.map = image;
+    const shadow = makeCanvas(256, 256);
+    const ctx = shadow.getContext("2d")!;
+    ctx.filter = "blur(14px)";
+    ctx.fillStyle = "#0c0401df";
+    ctx.fillRect(30, 30, 196, 196);
+    this.shade.map = texture(shadow);
+    this.light.position.set(-.5, .68, 1);
+    this.scene.add(this.room, this.light, this.ambient);
     this.observer = new ResizeObserver(this.wake);
     this.observer.observe(host);
-    host.addEventListener("scroll", this.wake);
-    host.addEventListener("pointerover", this.wake);
-    host.addEventListener("pointerout", this.wake);
-    host.addEventListener("focusin", this.wake);
-    host.addEventListener("focusout", this.wake);
+    this.changes = new MutationObserver(this.wake);
+    this.changes.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-current", "data-focus"] });
     this.wake();
   }
 
@@ -71,47 +68,45 @@ export class BookcaseScene {
     this.wake();
   }
 
-  private board() {
-    const row = new THREE.Group();
-    for (const [height, depth, y, z] of [[38, 132, 0, -62], [7, 13, 15, 5], [6, 12, -15, 5], [1.5, 4, 10, 6], [1.5, 4, -10, 6]]) {
-      const piece = new THREE.Mesh(this.box, height < 2 ? this.trim : this.wood);
-      piece.scale.set(1, height, depth);
-      piece.position.set(0, y, z);
-      row.add(piece);
-    }
-    this.scene.add(row);
-    this.rows.push(row);
-    return row;
-  }
-
-  private build(book: BookMeta): Volume {
-    // Smaller textures than the close-up, with no downloads or cover decoding.
-    const canvas = makeCanvas(100, 384);
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(librarySpine(book.title, book.author, book.color, 238), 0, 0, canvas.width, canvas.height);
-    const map = grain(canvas);
-    const material = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: .22, roughness: .68 });
+  private build(book: BookMeta) {
+    const cover = giltCover(book.title, book.author, book.color) ?? frontCover(book.title, book.author, book.color);
+    const art = coverMaterial(texture(cover));
+    const cloth = new THREE.MeshStandardMaterial({ color: book.color });
     const group = new THREE.Group();
-    const spine = new THREE.Mesh(this.face, material);
-    group.add(spine);
-    const block = new THREE.Mesh(this.box, this.binding);
-    block.scale.set(.98, 1, 96);
-    block.position.z = -48;
-    group.add(block);
+    const board = new THREE.Mesh(this.box, cloth);
+    board.scale.set(1, 1, .18);
     const pages = new THREE.Mesh(this.box, this.paper);
-    pages.scale.set(.78, 1.002, 86);
-    pages.position.z = -49;
-    group.add(pages);
+    pages.scale.set(.97, .966, .135);
+    pages.position.x = .021;
+    const face = new THREE.Mesh(this.plane, art);
+    face.position.z = .092;
+    const shadow = new THREE.Mesh(this.plane, this.shade);
+    shadow.scale.set(1.38, 1.27, 1);
+    shadow.position.set(.045, -.02, -.1);
+    group.add(shadow, board, pages, face);
     this.scene.add(group);
-    const entry = { group, material, lift: 0 };
-    this.volumes.set(book.id, entry);
-    return entry;
+    const volume = { group, art, cloth, lift: 0 };
+    this.volumes.set(book.id, volume);
+    if (book.coverJpeg?.startsWith("data:image/")) {
+      const img = new Image();
+      img.src = book.coverJpeg;
+      void img.decode().then(() => {
+        if (this.disposed || this.volumes.get(book.id) !== volume) return;
+        const canvas = makeCanvas(img.width, img.height);
+        canvas.getContext("2d")!.drawImage(img, 0, 0);
+        art.map?.dispose();
+        art.map = art.bumpMap = texture(jacket(canvas, book.color));
+        this.wake();
+      }).catch(() => { /* Keep the gilt binding if the thumbnail is damaged. */ });
+    }
+    return volume;
   }
 
-  private release(volume: Volume) {
-    this.scene.remove(volume.group);
-    volume.material.map?.dispose();
-    volume.material.dispose();
+  private release(v: Volume) {
+    this.scene.remove(v.group);
+    v.art.map?.dispose();
+    v.art.dispose();
+    v.cloth.dispose();
   }
 
   wake = () => {
@@ -120,52 +115,66 @@ export class BookcaseScene {
 
   private draw = (now: number) => {
     this.frame = 0;
-    const { width, height } = this.renderer.domElement.getBoundingClientRect();
+    const frame = this.host.firstElementChild as HTMLElement;
     const area = this.host.getBoundingClientRect();
-    const first = this.host.firstElementChild as HTMLElement | null;
-    const distance = Math.max(1250, width * 1.35);
-    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * distance)));
-    this.camera.position.z = distance;
-    this.camera.aspect = width / height;
-    this.camera.far = distance + 500;
-    this.camera.updateProjectionMatrix();
-    this.light.color.set(this.lit ? "#ffda9f" : "#b7d6ff");
-    this.light.intensity = this.lit ? 2.9 : 1.65;
-    this.ambient.color.set(this.lit ? "#ffebdc" : "#97b8f5");
-    this.ambient.groundColor.set(this.lit ? "#e2b799" : "#6979a1");
-    const k = this.motion.matches ? 1 : 1 - Math.exp(-Math.min(80, now - this.last) * .018);
-    this.last = now;
-    let moving = false, used = 0;
-    const live = new Set<string>();
-    const pitch = first?.offsetHeight || 1;
-    const start = Math.max(0, Math.floor(this.host.scrollTop / pitch) - 1);
-    const end = Math.min(this.host.children.length, start + Math.ceil(area.height / pitch) + 3);
-    for (let i = start; i < end; i++) {
-      const row = this.host.children[i];
-      const rect = row.getBoundingClientRect();
-      const board = this.rows[used++] ?? this.board();
-      board.visible = true;
-      board.position.y = height / 2 - rect.bottom + 19;
-      board.scale.x = width + 50;
-      for (const el of row.querySelectorAll<HTMLElement>("[data-volume]")) {
-        const book = this.books.get(el.dataset.volume!);
-        if (!book) continue;
-        live.add(book.id);
-        const v = this.volumes.get(book.id) ?? this.build(book);
-        const r = el.getBoundingClientRect();
-        const target = Number(el.matches(":hover, :focus-visible"));
-        v.lift = THREE.MathUtils.lerp(v.lift, target, k);
-        if (Math.abs(v.lift - target) > .003) moving = true;
-        const w = r.width - 1;
-        v.group.scale.set(w, r.height, 1);
-        v.group.children[0].scale.z = w;
-        v.group.position.set(r.left + r.width / 2 - width / 2,
-          height / 2 - r.bottom + r.height / 2 + 11 * v.lift, 9 + 36 * v.lift);
-        v.group.rotation.x = -.085 * v.lift;
-        v.material.emissive.setRGB(.055 * v.lift, .033 * v.lift, .012 * v.lift);
-      }
+    const { width, height } = this.renderer.domElement.getBoundingClientRect();
+    if (!area.height || !frame || !width) return;
+    const w = frame.offsetWidth, h = frame.offsetHeight;
+    const focus = Number(this.host.dataset.focus);
+    const bay = frame.children[focus] as HTMLElement | undefined;
+    const books = bay?.querySelector<HTMLElement>(".case-volumes");
+    const zoom = books ? Math.min(2.38, .84 * area.width / books.offsetWidth) : 1;
+    const offset = bay ? (.5 - (bay.offsetTop + bay.offsetHeight * .5) / h) * zoom - .11 : 0;
+    // An interrupted approach starts from the current eye position.
+    if (this.flight.toScale !== zoom || this.flight.toShift !== offset) {
+      this.flight = { start: now, scale: this.scale, shift: this.shift, toScale: zoom, toShift: offset };
     }
-    this.rows.slice(used).forEach(row => { row.visible = false; });
+    const flight = this.flight;
+    const t = this.motion.matches ? 1 : THREE.MathUtils.smootherstep(now - flight.start, 0, 580);
+    this.scale = THREE.MathUtils.lerp(flight.scale, zoom, t);
+    this.shift = THREE.MathUtils.lerp(flight.shift, offset, t);
+    const speed = this.motion.matches ? 1 : 1 - Math.exp(-Math.min(45, now - this.last) * .016);
+    this.last = now;
+    let moving = t < 1;
+
+    const distance = Math.max(950, width, height);
+    const y = height / 2 - area.top - area.height / 2 - this.shift * h;
+    frame.style.setProperty("--plaque-scale", String(1 / this.scale));
+    frame.style.transform = 'translateY(' + this.shift * h + 'px) scale(' + this.scale + ')';
+    this.camera.position.set(0, -y / this.scale, distance / this.scale);
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * distance)));
+    this.camera.aspect = width / height;
+    this.camera.near = distance * .1;
+    this.camera.far = distance * 1.25;
+    this.camera.updateProjectionMatrix();
+    this.room.scale.set(w, h, 1);
+    this.room.material.color.set(this.lit ? "#ffffff" : "#759ad8");
+    this.light.color.set(this.lit ? "#ffe5b6" : "#adc6ff");
+    this.light.intensity = this.lit ? 2.5 : 1.35;
+    this.ambient.color.set(this.lit ? "#fff2df" : "#9cb7f3");
+    this.ambient.groundColor.set(this.lit ? "#dfb595" : "#5a6b91");
+
+    const live = new Set<string>();
+    for (const el of frame.querySelectorAll<HTMLElement>("[data-volume]")) {
+      const book = this.books.get(el.dataset.volume!);
+      if (!book) continue;
+      live.add(book.id);
+      const v = this.volumes.get(book.id) ?? this.build(book);
+      const r = el.getBoundingClientRect();
+      const bh = r.height / this.scale;
+      const bw = r.width / this.scale;
+      const x = (r.left + r.width / 2 - width / 2) / this.scale;
+      const bottom = (area.top + area.height / 2 + this.shift * h - r.bottom) / this.scale;
+      const target = Number(el.dataset.current === "true");
+
+      v.lift = Math.abs(v.lift - target) < .001 ? target : THREE.MathUtils.lerp(v.lift, target, speed);
+      if (v.lift !== target) moving = true;
+      v.group.scale.set(bw, bh, bh);
+      v.group.position.set(x, bottom + bh * (.52 + .04 * v.lift), bh * (.114 + .16 * v.lift));
+      v.group.rotation.y = -.14 + .125 * v.lift;
+      v.group.rotation.x = -.025;
+      v.art.emissive.setRGB(.016 * v.lift, .009 * v.lift, .004 * v.lift);
+    }
     for (const [id, v] of this.volumes) {
       if (live.has(id)) continue;
       this.release(v);
@@ -179,15 +188,12 @@ export class BookcaseScene {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
-    this.host.removeEventListener("scroll", this.wake);
-    this.host.removeEventListener("pointerover", this.wake);
-    this.host.removeEventListener("pointerout", this.wake);
-    this.host.removeEventListener("focusin", this.wake);
-    this.host.removeEventListener("focusout", this.wake);
+    this.changes.disconnect();
     this.volumes.forEach(v => this.release(v));
-    this.walnut.dispose();
+    this.room.material.map?.dispose();
+    this.shade.map?.dispose();
+    this.plane.dispose();
     this.box.dispose();
-    this.face.dispose();
-    for (const m of [this.wood, this.trim, this.binding, this.paper]) m.dispose();
+    for (const m of [this.room.material, this.shade, this.paper]) m.dispose();
   }
 }

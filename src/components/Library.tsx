@@ -291,10 +291,10 @@ export default function Library() {
 
   const open = useCallback(
     (id: string) => {
-      if (!listView && id === current?.id && shelf.current) shelf.current.openSelected();
+      if (!caseView && !listView && id === current?.id && shelf.current) shelf.current.openSelected();
       else navigate(router, readerPath(files.current.get(id)?.id ?? id));
     },
-    [listView, current?.id, router],
+    [caseView, listView, current?.id, router],
   );
 
   useEffect(() => {
@@ -502,7 +502,7 @@ export default function Library() {
       <div ref={host} className={`shelf-stage ${listView && !empty ? "invisible" : ""}`} />
 
       {caseView && <Bookcase key={revision} scene={scene} books={visible} names={names}
-        scope={activeScope} selected={selectedId} onScope={name => { setScope(name); setSelected(null); }}
+        scope={activeScope} selected={selectedId} onRead={open} onScope={name => { setScope(name); setSelected(null); }}
         onChoose={id => { setSelected(id); setView("book"); }} onMove={setMoveIds} onOrganize={organize} />}
 
       {!caseView && !inspecting && (!listView || empty) && <LampPull lit={lamp} onToggle={toggleLamp} />}

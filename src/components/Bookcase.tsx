@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckCheck, FolderInput, LibraryBig, ListChecks, Tags, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Check, CheckCheck, FolderInput, LibraryBig, ListChecks, Tags, X } from "lucide-react";
 import { useLanguage } from "@/lib/client/i18n";
 import { shelfRows } from "@/lib/client/shelves";
 import { hashString } from "@/lib/client/textures";
@@ -18,49 +18,57 @@ type Props = {
   scope: string | null;
   selected: string | null;
   onScope: (scope: string | null) => void;
+  onRead: (id: string) => void;
   onChoose: (id: string) => void;
   onMove: (ids: string[]) => void;
   onOrganize: (ids: string[]) => void;
 };
 
-export function Bookcase({ scene, books, names, scope, selected, onScope, onChoose, onMove, onOrganize }: Props) {
+export function Bookcase({ scene, books, names, scope, selected, onScope, onRead, onChoose, onMove, onOrganize }: Props) {
   const { tr } = useLanguage();
-  const scroll = useRef<HTMLDivElement>(null);
-  const [capacity, setCapacity] = useState(0);
-  const [active, setActive] = useState<BookMeta | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(selected);
   const [selection, setSelection] = useState<Set<string> | null>(null);
-  const [position, setPosition] = useState(0);
-  const rows = useMemo(() => capacity ? shelfRows(books, capacity, names) : [], [books, capacity, names]);
-  const checked = selection ? books.filter(b => selection.has(b.id)).map(b => b.id) : [];
-  const label = (name: string) => name || tr("Основная полка");
-  const rowName = (row: typeof rows[number]) => row.count > 1
-    ? label(row.name) + "  ·  " + row.number + " / " + row.count : label(row.name);
-
+  const [focused, setFocused] = useState(false);
+  const [slots, setSlots] = useState(5);
   useLayoutEffect(() => {
-    const el = scroll.current!;
+    const viewport = stage.current!;
+    if (document.activeElement?.matches(".case-toggle")) viewport.focus({ preventScroll: true });
     const observer = new ResizeObserver(() => {
-      const width = el.clientWidth - 2 * parseFloat(getComputedStyle(el).paddingLeft);
-      const unit = Math.max(44, Math.min(68, window.innerHeight * .067));
-      setCapacity(Math.max(3, Math.min(36, Math.floor(width / unit))));
+      setSlots(viewport.clientWidth < viewport.clientHeight ? 3 : 5);
     });
-    observer.observe(el);
+    observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
-
+  const rows = useMemo(() => {
+    // Display small collections across the three bays without changing saved shelf assignments.
+    const size = names.filter(([, n]) => n).length === 1 ? Math.ceil(books.length / 3) : slots;
+    return shelfRows(books, Math.max(1, Math.min(slots, size)), names);
+  }, [books, names, slots]);
+  const position = Math.max(0, rows.findIndex(r => r.books.some(b => b.id === active)));
+  const row = rows[position];
+  const current = row?.books.find(b => b.id === active) ?? row?.books[0];
+  const percent = current?.lastOpenedAt && current.pageCount ? Math.min(100, Math.round(current.lastPage * 100 / current.pageCount)) : 0;
+  const start = Math.floor(position / 3) * 3;
+  const zoomed = focused && !!current;
+  const checked = selection ? books.filter(b => selection.has(b.id)).map(b => b.id) : [];
+  const label = (name: string) => name || tr("Основная полка");
   useLayoutEffect(() => {
-    const el = scroll.current!;
-    if (!scene || !capacity) return;
-    return scene.showBookcase(el, books);
-  }, [scene, capacity, books]);
+    if (!scene) return;
+    return scene.showBookcase(stage.current!, books);
+  }, [scene, books]);
 
-  const anchor = useRef(selected);
-  useLayoutEffect(() => {
-    if (!capacity) return;
-    const el = scroll.current!;
-    const idx = Math.max(0, rows.findIndex(row => row.books.some(b => b.id === anchor.current)));
-    el.scrollTop = ((el.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0) * idx;
-    anchor.current = null;
-  }, [rows, capacity]);
+  function focusRow(index: number, id = rows[index]?.books[0]?.id) {
+    if (!id) return;
+    setActive(id);
+    setFocused(true);
+    stage.current?.focus({ preventScroll: true });
+  }
+
+  function overview() {
+    setFocused(false);
+    stage.current?.focus({ preventScroll: true });
+  }
 
   function toggle(ids: string[]) {
     const next = new Set(selection);
@@ -72,26 +80,97 @@ export function Bookcase({ scene, books, names, scope, selected, onScope, onChoo
     setSelection(next);
   }
 
-  return <section className="case-view" aria-label={tr("Книжный шкаф")}>
-    <div className="case-toolbar">
-      <LibraryBig className="case-symbol" size={21} />
-      <select aria-label={tr("Выбрать полку")} value={scope === null ? "all" : "s" + scope}
-        onChange={e => { onScope(e.target.value === "all" ? null : e.target.value.slice(1)); setSelection(null); setActive(null); }}>
-        <option value="all">{tr("Все полки")} · {names.reduce((n, [, count]) => n + count, 0)}</option>
-        {names.map(([name, count]) => <option value={"s" + name} key={name}>{label(name)} · {count}</option>)}
-      </select>
-      {rows.length > 1 && !selection && <select className="case-jump" aria-label={tr("Перейти к ряду")}
-        value={Math.min(rows.length - 1, position)} onChange={e => {
-          const el = scroll.current!;
-          const i = Number(e.target.value);
-          el.scrollTop = el.children[0].getBoundingClientRect().height * i;
-          (el.children[i].querySelector("button") as HTMLButtonElement)?.focus({ preventScroll: true });
-        }}>
-        {rows.map((row, i) => <option key={i} value={i}>{tr("Ряд {0}", i + 1)} · {row.books[0].title.slice(0, 40)}</option>)}
-      </select>}
+  const page = zoomed ? position : start / 3;
+  const count = zoomed ? rows.length : Math.ceil(rows.length / 3);
+  const pageName = (i: number) => zoomed ? tr("Ряд {0}", i + 1) : tr("Книжный шкаф") + " " + (i + 1);
+  function goTo(i: number) {
+    if (zoomed) focusRow(i);
+    else setActive(rows[i * 3].books[0].id);
+  }
+
+  return <section className="case-view" data-zoomed={zoomed} aria-label={tr("Книжный шкаф")}
+    onKeyDown={e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || (e.target instanceof HTMLSelectElement && e.key !== "Escape")) return;
+      if (e.key === "Escape" && zoomed) overview();
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown") focusRow(position + (e.key === "ArrowUp" ? -1 : 1));
+      else if (zoomed && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const next = row.books.indexOf(current) + (e.key === "ArrowLeft" ? -1 : 1);
+        if (row.books[next]) focusRow(position, row.books[next].id);
+      } else if (e.key === "Enter" && e.target === stage.current && current) {
+        if (!zoomed) focusRow(position, current.id);
+        else if (selection) toggle([current.id]);
+        else onChoose(current.id);
+      } else return;
+      e.preventDefault();
+    }}>
+    <div className="case-stage" ref={stage} tabIndex={-1} data-focus={zoomed ? position - start : -1}
+      onClick={e => { if (zoomed && !(e.target as Element).closest("button")) overview(); }}>
+      <div className="case-frame">
+        {rows.slice(start, start + 3).map((shelf, slot) => {
+          const index = start + slot;
+          const here = zoomed && index === position;
+          const name = label(shelf.name) + (shelf.count > 1 ? " · " + shelf.number + " / " + shelf.count : "");
+          return <div key={index} className="case-row" data-here={here} inert={zoomed && !here}>
+            <button className="case-bay" aria-label={tr("Приблизить") + " · " + name}
+              hidden={here || !!selection} onClick={() => focusRow(index)}>
+              <ZoomIn size={22} />
+            </button>
+            <div className="case-volumes">
+              {shelf.books.map(book => {
+                const title = [book.title, book.author].filter(Boolean).join(" · ");
+                return <button key={book.id} data-volume={book.id} data-current={here && book === current}
+                  aria-label={title} title={title} style={{ height: (87 + hashString(book.title) % 11) + "%" }}
+                  onPointerMove={e => { if (here && e.pointerType === "mouse" && current !== book) setActive(book.id); }}
+                  onFocus={() => { if (here) setActive(book.id); }}
+                  aria-pressed={selection ? selection.has(book.id) : undefined}
+                  onClick={() => selection ? toggle([book.id]) : here ? onChoose(book.id) : focusRow(index, book.id)}>
+                  {selection && <span>{selection.has(book.id) && <Check size={15} />}</span>}
+                </button>;
+              })}
+            </div>
+            <button className="case-plaque" aria-pressed={selection ? shelf.books.every(b => selection.has(b.id)) : undefined}
+              onClick={() => selection ? toggle(shelf.books.map(b => b.id)) : here ? overview() : focusRow(index)}>
+              {name}
+            </button>
+          </div>;
+        })}
+      </div>
+      {!books.length && <div className="case-empty">{tr("Ничего не найдено")}</div>}
+      {zoomed && <footer className="shelf-actions shelf-buttons">
+        <div className="case-info" aria-live="polite">
+          <h1>{current.title}</h1>
+          <p>{[current.author, tr("{0} стр.", current.pageCount), percent ? tr("прочитано {0}%", percent) : tr("новая")].filter(Boolean).join("  ·  ")}</p>
+          {percent > 0 && <div className="shelf-progress"><span style={{ width: percent + "%" }} /></div>}
+        </div>
+        {selection ? <button className="binding-button" onClick={() => toggle(row.books.map(book => book.id))}>
+          <CheckCheck size={18} />{tr("Выбрать ряд")}
+        </button> : <button className="binding-button" onClick={() => onRead(current.id)}>
+          <BookOpen size={18} />{current.lastOpenedAt ? tr("Продолжить чтение") : tr("Открыть книгу")}
+        </button>}
+      </footer>}
+    </div>
+    <div className="case-toolbar" data-selecting={!!selection}>
+      {zoomed ? <button className="case-back" onClick={overview} title={tr("Уменьшить") + " (Esc)"}>
+        <ZoomOut size={19} />{tr("Весь шкаф")}
+      </button> : <>
+        <LibraryBig className="case-symbol" size={19} />
+        <select aria-label={tr("Выбрать полку")} value={scope === null ? "all" : "s" + scope}
+          onChange={e => { onScope(e.target.value === "all" ? null : e.target.value.slice(1)); setSelection(null); setActive(null); }}>
+          <option value="all">{tr("Все полки")} · {names.reduce((n, [, count]) => n + count, 0)}</option>
+          {names.map(([name, count]) => <option value={"s" + name} key={name}>{label(name)} · {count}</option>)}
+        </select>
+      </>}
+      {count > 1 && <div className="case-navigation">
+        <button aria-label={pageName(Math.max(0, page - 1))} disabled={page === 0}
+          onClick={() => goTo(page - 1)}><ChevronLeft size={18} /></button>
+        <select aria-label={tr("Перейти к ряду")} value={page} onChange={e => goTo(Number(e.target.value))}>
+          {Array.from({ length: count }, (_, i) => <option key={i} value={i}>{pageName(i)}</option>)}
+        </select>
+        <button aria-label={pageName(Math.min(count - 1, page + 1))} disabled={page === count - 1}
+          onClick={() => goTo(page + 1)}><ChevronRight size={18} /></button>
+      </div>}
       <div className="case-status" aria-live="polite">
-        {selection ? tr("Выбрано книг: {0}", checked.length) : active && books.includes(active)
-          ? [active.title, active.author].filter(Boolean).join(" · ") : tr("Книг: {0}", books.length)}
+        {selection ? tr("Выбрано книг: {0}", checked.length) : !zoomed && rows.length <= 3 ? tr("Нажмите на полку, чтобы приблизить") : null}
       </div>
       {selection ? <>
         <button title={tr("Выбрать все")} aria-label={tr("Выбрать все")} onClick={() => toggle(books.map(b => b.id))}>
@@ -108,31 +187,6 @@ export function Bookcase({ scene, books, names, scope, selected, onScope, onChoo
         <ListChecks size={19} /><span>{tr("Выбрать книги")}</span>
       </button>}
     </div>
-    <div ref={scroll} className="case-scroll thin-scroll" onScroll={e => {
-      const el = e.currentTarget;
-      setPosition(Math.round(el.scrollTop / (el.firstElementChild?.getBoundingClientRect().height || 1)));
-    }} onPointerLeave={() => setActive(null)}>
-      {rows.map((row, i) => <div className="case-row" key={i}>
-        <div className="case-volumes" style={{ gridTemplateColumns: `repeat(${capacity}, 1fr)` }}>
-          {row.books.map(book => {
-            const title = [book.title, book.author].filter(Boolean).join(" · ");
-            return <button key={book.id} data-volume={book.id} title={title} aria-label={title}
-              style={{ height: (81 + hashString(book.title) % 18) + "%" }}
-              onPointerEnter={() => setActive(book)} onFocus={() => setActive(book)}
-              aria-pressed={selection ? selection.has(book.id) : undefined}
-              onClick={() => selection ? toggle([book.id]) : onChoose(book.id)}>
-              {selection && <span>{selection.has(book.id) && <Check size={15} />}</span>}
-            </button>;
-          })}
-        </div>
-        <button className="case-plaque" title={selection ? tr("Выбрать ряд") : tr("Выбрать полку")}
-          aria-pressed={selection ? row.books.every(b => selection.has(b.id)) : undefined}
-          onClick={() => selection ? toggle(row.books.map(b => b.id)) : onScope(row.name)}>
-          {rowName(row)}
-        </button>
-      </div>)}
-    </div>
-    {!books.length && <div className="case-empty">{tr("Ничего не найдено")}</div>}
   </section>;
 }
 

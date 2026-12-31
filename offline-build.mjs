@@ -12,7 +12,7 @@ function files(root, extensions) {
 }
 const assets = [
   "", pages ? "read/" : "read", "manifest.webmanifest", "bookworm-192.png", "bookworm-512.png",
-  "binding.webp", "cabinet.webp", "walnut.png", "demo.pdf", "demo-en.pdf",
+  "binding.webp", "cabinet.webp", "study.webp", "walnut.png", "demo.pdf", "demo-en.pdf",
   ...files(join(output, "ocr"), /\.(js|gz)$/).map(p => "ocr/" + p),
   ...files(join(output, "pdfjs"), /\.(bcmap|pfb|ttf|wasm|m?js)$/).map(p => "pdfjs/" + p),
   ...files(pages ? "site/out/_next/static" : ".next/static", /\.(js|css|woff2?|wasm)$/)
