@@ -886,7 +886,7 @@ export default function Reader({ id }: { id: string }) {
                 if (reading) setTextVersion(n => n + 1);
               } else jump(target);
             }} />}
-          {mapOpen && <BookMap store={store} current={page} held={held} outline={outline}
+          {mapOpen && <BookMap title={book.title} store={store} current={page} held={held} outline={outline}
             annotations={notes.list} onClose={() => setMapOpen(false)}
             onPin={n => { setMapOpen(false); pin(n); }}
             onJump={n => {

@@ -285,7 +285,7 @@
   font-size: clamp(14px, 1.95dvh, 18px);
   min-height: 42px;
 }
-.shelf-actions .binding-button {
+:is(.shelf-actions, .book-map) .binding-button {
   position: relative;
   isolation: isolate;
   overflow: hidden;
