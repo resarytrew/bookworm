@@ -4,6 +4,7 @@ node_modules/
 *.tsbuildinfo
 next-env.d.ts
 .env*
+/src/lib/client/firebase-config.json
 site/public/
 site/out/
 /build/bookworm-*-static-root.zip
