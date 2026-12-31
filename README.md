@@ -35,16 +35,16 @@
 
 ## Key features
 
-- **3D reading** — Turn pages by hand and adjust the page curl, paper texture, lighting and sound.
-- **Virtual bookshelf** — Browse your books in 3D, inspect their covers and organize them into collections.
-- **Calibre and Z-Library** — Browse OPDS catalogs and import books directly from Calibre. Searching and downloading from [Z-Library](docs/zlibrary.md) requires a private Next.js server running `zlib opds` on the same machine.
-- **English text-to-speech** — Listen to English text with eight voices and adjustable playback speed. Speech synthesis runs on your device.
-- **Local OCR** — Recognize text in scanned pages, search it and export a searchable PDF.
-- **Handwritten annotations** — Draw on pages, highlight or underline passages and restore earlier versions of your notes.
-- **Optional sync** — The hosted reader encrypts reading progress, annotations and history on your device with AES-GCM before sending them to Firestore. With self-hosted PostgreSQL sync, the server operator can read this data. Book files stay on your device in both modes.
-- **Offline reading** — Once Bookworm is ready for offline use, reopen it and read your local library without an internet connection.
-- **Multiple formats per book** — Read PDF, EPUB, FB2, TXT and CBZ files and group different formats of the same book under one library entry.
-- **Interactive book map** — Browse page thumbnails, jump to chapters and annotations, or pin a page to peek at a diagram without losing your place.
+- **3D reading:** Drag a page to turn it, or pull it back halfway. You can adjust the curl, paper texture, lighting and sound.
+- **Bookshelf:** Browse your shelves in 3D, take a closer look at a cover or sort your books into collections.
+- **Calibre and Z-Library:** Import books from Calibre or other OPDS catalogs. To search and download books from [Z-Library](docs/zlibrary.md), run `zlib opds` on the same machine as your private Bookworm Next.js server.
+- **Read aloud:** Pick one of eight English voices and set the reading speed. Bookworm generates the audio on your device.
+- **OCR:** Search scanned pages and save a searchable PDF. Bookworm recognizes the text on your device.
+- **Notes and drawings:** Write in the margins, highlight a passage or underline a sentence. You can also restore earlier versions of your notes.
+- **Optional sync:** The hosted reader uses AES-GCM to encrypt your progress, annotations and reading history on your device before sending them to Firestore. If you use a self-hosted PostgreSQL server, its operator can read that data. Book files stay on your device either way.
+- **Offline reading:** Once Bookworm finishes setting up offline access, you can open the app and read your books without an internet connection.
+- **File formats:** Bookworm reads PDF, EPUB, FB2, TXT and CBZ files. If you have the same book in several formats, you can keep them together under one entry.
+- **Book map:** Browse page previews or jump to a chapter or annotation. Pin a page to glance back at a map or diagram without losing your place.
 
 ## Quick start
 
@@ -71,7 +71,7 @@ To keep a diagram handy while you read, press **F** on its page. Turn a few page
 
 Open an English book, select the **headphones** beside the page slider and press **Play**. Bookworm highlights the current sentence and turns the pages for you. In text mode, it scrolls along with the narration. For scanned pages, run [English OCR](#search-scanned-books) first.
 
-The [Tiny Voca English](https://huggingface.co/oddadmix/tiny-voca-english) text-to-speech (TTS) model offers eight voices across four styles — Story, Assistant, News and Promo. Choose a speed from 0.75× to 1.5×. Changing the voice or speed restarts the current sentence, immediately during playback or when you resume from pause.
+The [Tiny Voca English](https://huggingface.co/oddadmix/tiny-voca-english) text-to-speech (TTS) model offers eight voices in four styles: Story, Assistant, News and Promo. Choose a speed from 0.75× to 1.5×. If you change the voice or speed, Bookworm restarts the current sentence. If playback is paused, the change takes effect when you resume.
 
 The first playback downloads about **40 MB** from the Bookworm host, including the 21.4 MB ONNX model, pronunciation dictionary and WebAssembly runtime. The installed app caches these files for offline reading. Speech is generated on your CPU, and the text and audio stay in your browser.
 
