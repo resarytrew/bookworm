@@ -27,11 +27,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
-      - name: Configure sync only for the upstream site
-        if: github.repository == 'resarytrew/bookworm'
-        run: echo "BOOKWORM_FIREBASE_CONFIG=$(jq -c . src/lib/client/firebase-config.json)" >> "$GITHUB_ENV"
-      - run: npm run build:pages
+      - name: Build GitHub Pages
+        run: |
+          if [[ "$UPSTREAM_DEPLOY" == "true" && -z "$BOOKWORM_FIREBASE_CONFIG" ]]; then
+            echo "::warning::BOOKWORM_FIREBASE_CONFIG is missing. Cloud sync will be disabled."
+          fi
+          npm run build:pages
         env:
+          UPSTREAM_DEPLOY: ${{ github.repository == 'resarytrew/bookworm' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          BOOKWORM_FIREBASE_CONFIG: ${{ github.repository == 'resarytrew/bookworm' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.BOOKWORM_FIREBASE_CONFIG || '' }}
           BOOKWORM_UPDATE_CHECKS: ${{ github.repository == 'resarytrew/bookworm' && 'off' || 'on' }}
           BOOKWORM_BASE_PATH: /${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v5
