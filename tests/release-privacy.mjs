@@ -77,7 +77,8 @@ try {
     window.probes = 0;
     new MutationObserver(records => {
       for (const record of records) for (const node of record.addedNodes) {
-        if (node instanceof HTMLIFrameElement && node.srcdoc.includes("api.github.com")) window.probes++;
+        // No inline frame should start before the user requests a check, regardless of host.
+        if (node instanceof HTMLIFrameElement && node.hasAttribute("srcdoc")) window.probes++;
       }
     }).observe(document, { childList: true, subtree: true });
   }, disabled);

@@ -1,3 +1,4 @@
+import { readerRoute } from "./readerRoute";
 import { trailKey } from "./readingTrail";
 import { dismissScan, saveScanNavigation } from "./backgroundScans";
 import type { BookMeta } from "../types";
@@ -14,7 +15,7 @@ import * as server from "./remote";
 
 export const isStatic = process.env.NEXT_PUBLIC_BOOKWORM_STATIC === "true";
 export const basePath = process.env.NEXT_PUBLIC_BOOKWORM_PATH || "";
-export const readerPath = (id: string) => isStatic ? "/read/?id=" + encodeURIComponent(id) : "/read/" + id;
+export const readerPath = (id: string, page?: number) => readerRoute(isStatic, id, page);
 export function navigate(router: { push(path: string): void }, path: string) {
   if (!navigator.onLine && navigator.serviceWorker?.controller) {
     saveScanNavigation();

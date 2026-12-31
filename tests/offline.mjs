@@ -57,8 +57,12 @@ function staticProfile(build = () => "", api = "") {
       (url.pathname.endsWith("/") ? "index.html" : ""));
     if (path.startsWith(resolve("site/out") + sep)) {
       let data = await readFile(path).catch(() => null);
-      if (api && path.endsWith(".js") && data?.includes("https://api.github.com")) {
-        data = data.toString().replaceAll("https://api.github.com", api);
+      if (api && data && path.endsWith(".js")) {
+        // Redirect only the probe's CSP source and exact release endpoint to the local fixture.
+        const endpoint = "/repos/resarytrew/bookworm/releases/latest";
+        data = data.toString()
+          .replaceAll('connect-src https://api.github.com"', 'connect-src ' + api + '"')
+          .replaceAll('"https://api.github.com' + endpoint + '"', '"' + api + endpoint + '"');
       }
       if (data && path.endsWith("sw.js") && build()) {
         data = data.toString().replace(/const version = ".*?";/, 'const version = "' + build() + '";');

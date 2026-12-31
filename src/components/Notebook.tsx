@@ -65,7 +65,7 @@ export default function Notebook({ books, archived, refresh, onClose }: {
     if (!confirm(book.title + "\n" + tr("Добавить пометки ({0}) и открыть стр. {1}? Конфликты ({2}) останутся без изменений.",
       plan.additions.length, plan.page, plan.conflicts))) return;
     for (const mark of plan.additions) await saveAnnotation(book.id, mark, []);
-    navigate(router, readerPath(book.id) + "#page=" + plan.page);
+    navigate(router, readerPath(book.id, plan.page));
   }
 
   const groups = rows.map(({ book, annotations }) => ({
@@ -109,7 +109,7 @@ export default function Notebook({ books, archived, refresh, onClose }: {
         </div>
         {marks.map(a => <div key={a.id} className="my-2 flex items-center gap-2 border-l-2 pl-3" style={{borderColor: a.color}}>
           <button className="min-w-0 flex-1 cursor-pointer text-left text-sm hover:underline"
-            onClick={() => navigate(router, readerPath(book.id) + "#page=" + a.page)}>
+            onClick={() => navigate(router, readerPath(book.id, a.page))}>
             <span className="text-xs text-white/60">{tr(KIND[a.type])} · {tr("стр.")} {a.page}</span>
             <span className="line-clamp-3 break-words">{[a.data.quote, a.data.text, a.data.label].filter(Boolean).join(" · ")}</span>
           </button>

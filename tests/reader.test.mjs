@@ -1,3 +1,4 @@
+import { readerRoute } from "../src/lib/client/readerRoute.ts";
 import { ReadingTrail } from "../src/lib/client/readingTrail.ts";
 import { resolveWrite, revise, versionOf } from "../src/lib/client/conflicts.ts";
 import { readablePdfWords, textAnchor } from "../src/lib/client/pdf.ts";
@@ -14,6 +15,16 @@ import { adjustScan } from "../src/lib/client/scans.ts";
 import { bookHash, source, chunkSize } from "../src/lib/client/bookSource.ts";
 import { archiveReader, archiveWriter } from "../src/lib/client/archiveFile.ts";
 import { changeGroup, compareSeries, facets, labels, matches, volume } from "../src/lib/client/classification.ts";
+
+test("reader routes keep book IDs and imported page numbers in their own URL components", () => {
+  assert.equal(readerRoute(true, "a/b?#", 12), "/read/?id=a%2Fb%3F%23#page=12");
+  assert.equal(readerRoute(false, "a/b?#", 12), "/read/a%2Fb%3F%23#page=12");
+  assert.equal(readerRoute(false, "book"), "/read/book");
+  for (const page of [0, -1, 1.5, Infinity, "3", "3#other", null]) {
+    assert.throws(() => readerRoute(true, "book", page), /Invalid page/);
+  }
+  assert.throws(() => readerRoute(false, ".."), /Invalid book ID/);
+});
 
 test("broken PDF font mappings do not hide readable headings or multilingual text", () => {
   const good = "МОГУТ ЛИ РОБОТЫ ЭТО ДЕЛАТЬ? bibliothèque Straße español città déjà vu".split(" ").map(t => ({ t }));
