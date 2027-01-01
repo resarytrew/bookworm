@@ -6,15 +6,9 @@
 
 **Bookworm 2.0 gives readers a free, open-source desk where they can keep several books open, arrange quotations and write in a notebook. A click on the source beneath a quote takes them back to the page. No account is required.**
 
-In [Alexander Pushkin’s history of the Pugachev rebellion](https://rvb.ru/pushkin/01text/08history/01pugatchev/1063-03.htm), snow falls outside Orenburg on October 16. In his novel [*The Captain’s Daughter*](https://rvb.ru/pushkin/01text/06prose/01prose/0869-10.htm), the narrator measures the snow another way. It is deep enough to put the infantry at a disadvantage against horsemen.
-
-There’s a history lesson in those two passages. Open them side by side and ask the class what the same writer was doing with the same detail in two different books.
-
-[![Two passages about snow in Orenburg, a source card and a teacher’s notebook on the morning desk](images/orenburg-desk.jpg)](images/orenburg-desk.jpg)
-
-*An example lesson prepared in Bookworm. [Download the illustrated Russian handout](media/orenburg.pdf?raw=true) or [watch a 58-second research session in English](https://resarytrew.github.io/bookworm/bookworm-desk.mp4).*
-
 **Evgeny Vladimirovich Nekrytyi (Некрытый Евгений Владимирович)** teaches history and social studies at the Orenburg Presidential Cadet School (ФГКОУ «Оренбургское ПКУ») in Orenburg, Russia. He created Bookworm to give teachers, students, researchers and anyone who loves books a free, easy way to read slowly and attentively. He plans to maintain the application and release regular updates.
+
+[![An open research book and a notebook on the morning desk](images/morning-desk.jpg)](https://resarytrew.github.io/bookworm/bookworm-desk.mp4)
 
 ## In one sentence
 
@@ -22,9 +16,9 @@ Bookworm lets you leave a book open to one page for tomorrow’s class and anoth
 
 ## About Bookworm
 
-Drag a highlighted passage onto the wood to make a quote card. Arrange an eyewitness account beside a historian’s conclusion. Click the card to read the whole extract, then click the source to check the paragraph that came before it.
+Each project has its own desk. Book annotations are shared across desks, while the layout, quote cards and notebook belong to the project.
 
-Drag a card into the notebook and typed notes flow around it. A long quotation continues on the next available pages. When the lesson is over, the books, cards and notebook stay where you left them. Book annotations are shared across desks. The questions for each class stay in that desk’s notebook.
+In the notebook, typed notes flow around quotations. Long passages continue on the next available pages and keep their source links.
 
 ## How the desk compares
 
@@ -167,4 +161,4 @@ These articles describe the versions available at publication. For current limit
 
 For the app screenshots above, please credit **Bookworm / Evgeny Nekrytyi**. Link to [the project](https://github.com/resarytrew/bookworm).
 
-The [MIT license](../LICENSE) covers Bookworm’s original code and documentation. [Third-party components and fonts](../public/third-party-notices.txt) retain their own terms. The Orenburg handout features an illustrative skyline and passages from Pushkin linked above. The original demo shows a third-party textbook. The 2.0 walkthrough includes excerpts from research papers. Link to the demonstrations for viewing. Bookworm does not grant permission to republish textbook pages, third-party artwork or material from the linked articles.
+The [MIT license](../LICENSE) covers Bookworm’s original code and documentation. [Third-party components and fonts](../public/third-party-notices.txt) retain their own terms. The Orenburg handout features an illustrative skyline and excerpts from Pushkin’s [history of the Pugachev rebellion](https://rvb.ru/pushkin/01text/08history/01pugatchev/1063-03.htm) and [*The Captain’s Daughter*](https://rvb.ru/pushkin/01text/06prose/01prose/0869-10.htm). The original demo shows a third-party textbook. The 2.0 walkthrough includes excerpts from research papers. Link to the demonstrations for viewing. Bookworm does not grant permission to republish textbook pages, third-party artwork or material from the linked articles.
