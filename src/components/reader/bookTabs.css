@@ -17,6 +17,10 @@
   --edge: to left;
 }
 
+[data-notebook-tabs="desk"] .book-tabs { width: 30px; }
+[data-notebook-tabs="desk"] .book-tabs span { font-size: 11px; line-height: 21px; }
+[data-notebook-tabs="desk"] .book-tabs button { padding-block: 2px; }
+
 .book-tabs[data-edge="sheet"] {
   inset: 4% 0 auto auto;
   max-height: 92%;

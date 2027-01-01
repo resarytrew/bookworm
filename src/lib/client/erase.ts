@@ -1,3 +1,4 @@
+import { deskStore, forgetDeskBook } from "./deskStore";
 import { openDB } from "idb";
 import { isStatic } from "./api";
 import { openDevice } from "./offlineBooks";
@@ -51,6 +52,7 @@ export async function eraseRemote(kind: Action, hash?: string) {
     if (kind === "book") {
       for (const book of await device.list()) {
         if (book.sha256 !== hash) continue;
+        await forgetDeskBook(book.id);
         const data = await device.get(book.id);
         data.annotations = [];
         data.book.lastPage = 1;
@@ -59,7 +61,8 @@ export async function eraseRemote(kind: Action, hash?: string) {
       }
     }
     if (!authorized() || previous !== savedCode()) throw Error("Profile changed");
-    if (kind !== "all") remember(job.next);
+    if (kind === "all") (await deskStore()).clear();
+    else remember(job.next);
     binding.clear();
     if (kind === "all") disconnect();
     else location.reload();

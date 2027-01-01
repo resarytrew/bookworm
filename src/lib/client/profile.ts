@@ -13,13 +13,14 @@ function binary(bytes: Uint8Array) {
 // A device's original seed addresses its encrypted books, sources and outbox.
 // Wrap it locally with the replacement credential. Never upload the seed or
 // make readers copy large files just to change their sync credentials.
-async function binding(scope: string, purpose: "seed" | "pending" | "erase") {
+async function binding(scope: string, purpose: "seed" | "pending" | "erase" | "desk") {
   const context = "bookworm.local." + purpose + ".v1.";
   const name = context + await fingerprint(bytes(context + scope));
   const secret = await crypto.subtle.digest("SHA-256", bytes("key/" + context + scope));
   const key = await crypto.subtle.importKey("raw", secret, "AES-GCM", false, ["encrypt", "decrypt"]);
   const params = (iv: Uint8Array<ArrayBuffer>) => ({ name: "AES-GCM", iv, additionalData: bytes(name) });
   return {
+    name,
     async get() {
       const saved = localStorage.getItem(name);
       if (!saved) return null;
@@ -36,6 +37,7 @@ async function binding(scope: string, purpose: "seed" | "pending" | "erase") {
 }
 
 export const pendingErase = (scope: string) => binding(scope, "erase");
+export const deskBinding = (scope: string) => binding(scope, "desk");
 export const pendingRotation = (scope: string) => binding(scope, "pending");
 
 export async function deviceSeed(scope: string) {

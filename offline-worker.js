@@ -65,6 +65,7 @@ self.addEventListener("fetch", event => {
   if (req.method !== "GET" || !req.url.startsWith(scope) || req.headers.has("rsc")) return;
   const url = new URL(req.url);
   url.search = "";
+  url.hash = "";
   const path = url.href.slice(scope.length);
   const navigation = req.mode === "navigate";
   // Install the English voice pack only when the reader requests it.
@@ -74,10 +75,20 @@ self.addEventListener("fetch", event => {
       const hit = await cache.match(url.href, { ignoreVary: true });
       if (hit) return hit;
       const response = await network(req);
-      if (response.ok && !response.redirected) {
-        try { await cache.put(url.href, response.clone()); } catch { /* Storage full */ }
+      if (!response.ok || response.redirected) return response;
+      // Materialize the model before writing. Cloning a large streaming body
+      // while awaiting Cache.put can leave one branch of the tee unread.
+      const bytes = await response.arrayBuffer();
+      const headers = new Headers(response.headers);
+      headers.delete("content-encoding");
+      headers.delete("content-length");
+      try {
+        await cache.put(url.href, new Response(bytes, { headers }));
+      } catch {
+        // Continue online. The reader checks the complete pack before showing offline readiness.
+        headers.set("X-Bookworm-Cache", "failed");
       }
-      return response;
+      return new Response(bytes, { headers });
     })());
     return;
   }

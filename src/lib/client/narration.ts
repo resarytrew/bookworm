@@ -13,7 +13,10 @@ export function sentences(words: Word[], page: number): Sentence[] {
       const end = index + segment.length;
       while (cursor < spans.length && spans[cursor].end <= index) cursor++;
       const first = spans[cursor];
-      if (!first || !/[a-z]/i.test(segment)) continue;
+      const latin = segment.match(/[a-z]+/gi) ?? [];
+      if (!first || !latin.some(word => word.length >= 2) ||
+        /^\s*[IVXLCDM\s.\-–—:()]+$/.test(segment) ||
+        (segment.match(/[а-яё]/gi)?.length ?? 0) > latin.join("").length) continue;
       while (cursor + 1 < spans.length && spans[cursor + 1].start < end) cursor++;
       result.push({ page, from: first.index, to: spans[cursor].index, text: segment.trim() });
     }

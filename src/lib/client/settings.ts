@@ -38,7 +38,18 @@ export const SOUND_CHANNELS = ["flip", "open", "highlight", "underline", "pen", 
 export type SoundChannel = typeof SOUND_CHANNELS[number];
 export type SoundMix = Partial<Record<SoundChannel, { muted: boolean; level: number }>>;
 
+// The desk has its own daylight and lens. Keep the reader's per-book
+// preferences intact when changing between the two desks.
+export const morningDefaults = {
+  light:"lamp" as keyof typeof LIGHTS, brightness:.97, warmth:0, followLamp:false,
+  tilt:18, pageCurl:1, room:"walnut" as keyof typeof ROOMS
+};
+
 export interface Settings {
+  deskSkin: "classic" | "morning";
+  morningScene?: Partial<typeof morningDefaults>;
+  textSharpness: number;
+  textContrast: number;
   scanEnabled: boolean;
   scanContrast: number;
   scanBackground: string;
@@ -69,6 +80,9 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  deskSkin: "classic",
+  textSharpness: .35,
+  textContrast: 1.1,
   scanEnabled: false,
   scanContrast: 1.2,
   scanBackground: "",
@@ -122,6 +136,21 @@ function level(value: number, fallback: number) {
 
 export function sanitize(raw: Partial<Settings> | null | undefined): Settings {
   const s = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
+  if (s.deskSkin !== "morning") s.deskSkin = "classic";
+  if (s.morningScene) {
+    const m=s.morningScene;
+    const range=(value:number|undefined,min:number,max:number,fallback:number)=>
+      typeof value==="number" && Number.isFinite(value) ? Math.max(min,Math.min(max,value)) : fallback;
+    s.morningScene={
+      light:m.light && Object.hasOwn(LIGHTS,m.light)?m.light:morningDefaults.light,
+      room:m.room && Object.hasOwn(ROOMS,m.room)?m.room:morningDefaults.room,
+      brightness:range(m.brightness,.35,1.6,morningDefaults.brightness),
+      warmth:range(m.warmth,-1,1,0), followLamp:m.followLamp===true,
+      tilt:range(m.tilt,0,38,morningDefaults.tilt), pageCurl:level(m.pageCurl??1,1)
+    };
+  }
+  s.textSharpness = level(s.textSharpness, DEFAULT_SETTINGS.textSharpness);
+  s.textContrast = Number.isFinite(s.textContrast) ? Math.max(.5, Math.min(1.75, s.textContrast)) : DEFAULT_SETTINGS.textContrast;
   s.scanEnabled = s.scanEnabled === true;
   s.scanColors = s.scanColors !== false;
   s.scanContrast = Number.isFinite(s.scanContrast) ? Math.max(.5, Math.min(2, s.scanContrast)) : DEFAULT_SETTINGS.scanContrast;

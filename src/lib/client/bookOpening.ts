@@ -3,8 +3,10 @@ import { bookHash } from "./bookSource";
 import { libraryScope } from "./storage";
 import { translate } from "./i18n";
 
-async function readFile(id: string) {
-  const data = await getBook(id);
+type Snapshot = Awaited<ReturnType<typeof getBook>>;
+
+async function readFile(id: string, snapshot?: Snapshot) {
+  const data = snapshot ?? await getBook(id);
   const input = await downloadBook(data.book, () => {});
   const hash = crypto.subtle ? await bookHash(input) : "";
   if (data.book.sha256 && hash && data.book.sha256 !== hash)
@@ -12,9 +14,9 @@ async function readFile(id: string) {
   return { data, input, hash };
 }
 
-async function prepare(id: string) {
+async function prepare(id: string, snapshot?: Snapshot) {
   const [file, { PageStore }, { BookScene }] = await Promise.all([
-    readFile(id), import("./pageStore"), import("../three/BookScene"),
+    readFile(id, snapshot), import("./pageStore"), import("../three/BookScene"),
   ]);
   return { ...file, PageStore, BookScene };
 }
@@ -55,9 +57,9 @@ export function showCover(id: string, host: HTMLElement) {
   host.appendChild(pending.frame);
 }
 
-export function openFromShelf(id: string) {
+export function openFromShelf(id: string, snapshot?: Snapshot) {
   const entry = pending;
   clearTimeout(entry?.expiry);
   pending = undefined;
-  return entry?.id === id && entry.scope === libraryScope() ? entry.result : prepare(id);
+  return entry?.id === id && entry.scope === libraryScope() ? entry.result : prepare(id, snapshot);
 }

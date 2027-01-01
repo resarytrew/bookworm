@@ -29,7 +29,8 @@ function current(): Language {
   if (fallback) return fallback;
   try {
     const value = localStorage.getItem(preference);
-    return isLanguage(value) ? value : DEFAULT_LANGUAGE;
+    const locale = navigator.language.split("-")[0].toLowerCase();
+    return isLanguage(value) ? value : isLanguage(locale) ? locale : DEFAULT_LANGUAGE;
   }
   catch { return DEFAULT_LANGUAGE; }
 }

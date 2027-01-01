@@ -4,7 +4,7 @@ import { translate as tr } from "./i18n";
 
 export type Picture = () => Promise<ImageBitmap>;
 export type Block = { text: string; heading?: boolean } | { image: Picture } | { break: true };
-type Line = { text: string; y: number; heading: boolean };
+type Line = { text: string; y: number; heading: boolean; first: boolean };
 type Page = { lines: Line[]; image?: Picture };
 
 // A fixed print area keeps page numbers independent of the viewport and zoom.
@@ -37,7 +37,7 @@ export async function paginate(blocks: Block[]) {
       if (!line) return;
       if (y + height > H - margin) start();
       if (heading && first) outline.push({ title: block.text.slice(0, 200), level: 0, page: pages.length });
-      pages[pages.length - 1].lines.push({ text: line, y, heading });
+      pages[pages.length - 1].lines.push({ text: line, y, heading, first });
       first = false;
       y += height;
       line = "";
@@ -66,7 +66,7 @@ export async function paginate(blocks: Block[]) {
 
   function layout(n: number, ctx?: CanvasRenderingContext2D) {
     const words: Word[] = [];
-    pages[n - 1].lines.forEach(({ text, y, heading }, line) => {
+    pages[n - 1].lines.forEach(({ text, y, heading, first }, line) => {
       const size = heading ? 34 : 26;
       measure.font = font(heading);
       if (ctx) ctx.font = measure.font;
@@ -75,7 +75,7 @@ export async function paginate(blocks: Block[]) {
       for (const t of text.split(" ")) {
         const w = measure.measureText(t).width;
         if (ctx) ctx.fillText(t, x, y + size);
-        else words.push({ t, line, x: x / W, y: (y + size * 0.2) / H, w: w / W, h: size / H });
+        else words.push({ t, line, heading, first, x: x / W, y: (y + size * 0.2) / H, w: w / W, h: size / H });
         x += w + gap;
       }
     });

@@ -292,7 +292,7 @@ export default function SidePanel({
             <p className="mb-3 text-xs text-white/60">{tr("JSON содержит позицию и пометки без шифрования. Сохраните книгу отдельно.")} {tr("В копию входят и удалённые пометки.")}</p>
             {annotations.length > 0 && (
               <button className="btn-ghost mb-3 flex w-full items-center justify-center gap-2 text-sm" onClick={exportNotes}>
-                <Download size={15} /> {tr("Выгрузить конспект")}
+                <Download size={15} /> {tr("Выгрузить пометки книги")}
               </button>
             )}
             {notes.length === 0 && <p className="text-sm text-white/45">{tr("Здесь появятся выделения, заметки и рисунки.")}</p>}

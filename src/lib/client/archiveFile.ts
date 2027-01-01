@@ -3,6 +3,7 @@
  */
 const utf8 = new TextEncoder();
 const magic = utf8.encode("BOOKWORM02");
+const deskMagic = utf8.encode("BOOKWORM03");
 const legacyMagic = utf8.encode("BOOKWORM01");
 const headerLength = magic.length + 16;
 const maxMetadata = 64 * 1024 * 1024;
@@ -24,9 +25,9 @@ function parameters(header: Bytes, index: number) {
   return { name: "AES-GCM", iv, additionalData: header };
 }
 
-export async function archiveWriter(password: string) {
+export async function archiveWriter(password: string, withDesk = false) {
   const header = new Uint8Array(headerLength);
-  header.set(magic);
+  header.set(withDesk ? deskMagic : magic);
   crypto.getRandomValues(header.subarray(magic.length));
   const key = await derive(password, header);
   const parts: BlobPart[] = [header];
@@ -48,7 +49,8 @@ export async function archiveWriter(password: string) {
 export async function archiveReader(file: Blob, password: string) {
   const header = new Uint8Array(await file.slice(0, headerLength).arrayBuffer());
   const legacy = legacyMagic.every((b, i) => b === header[i]);
-  if (header.length !== headerLength || (!legacy && !magic.every((b, i) => b === header[i]))) throw new Error("Invalid archive");
+  const withDesk = deskMagic.every((b, i) => b === header[i]);
+  if (header.length !== headerLength || (!legacy && !withDesk && !magic.every((b, i) => b === header[i]))) throw new Error("Invalid archive");
   const key = await derive(password, header);
   // Open independent cursors for verification and restore. The Blob remains immutable.
   return () => {
@@ -62,6 +64,7 @@ export async function archiveReader(file: Blob, password: string) {
       return new Uint8Array(await crypto.subtle.decrypt(parameters(header, index++), key, ciphertext));
     };
     return {
+      withDesk,
       json: async () => JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(await read(maxMetadata))),
       read,
       async *parts(size: number) {

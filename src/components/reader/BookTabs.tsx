@@ -4,17 +4,19 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { useLanguage } from "@/lib/client/i18n";
 import type { BookScene } from "@/lib/three/BookScene";
 import type { Annotation } from "@/lib/types";
+import type { DeskSession } from "@/lib/client/deskSession";
 import "./bookTabs.css";
 
-type Props = {
-  annotations: Annotation[];
+type Props<T extends Annotation> = {
+  annotations: T[];
+  notebook?:DeskSession;
   page: number;
   scene?: RefObject<BookScene | null>;
   spread?: number;
-  onJump: (mark: Annotation) => void;
+  onJump: (mark:T, anchor:DOMRect) => void;
 };
 
-export default function BookTabs({ annotations, page, scene, spread, onJump }: Props) {
+export default function BookTabs<T extends Annotation>({ annotations, page, scene, spread, notebook, onJump }: Props<T>) {
   const { tr } = useLanguage();
   const left = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
@@ -28,16 +30,20 @@ export default function BookTabs({ annotations, page, scene, spread, onJump }: P
   // In portrait only one outer edge is on screen. Keep both directions reachable.
   const before = spread === undefined
     ? (scene && page % 2 === 0 ? tabs : [])
-    : tabs.filter(a => a.page <= spread * 2);
+    : tabs.filter(a => a.page <= spread * 2 + (notebook ? 1 : 0));
   const after = tabs.slice(before.length);
   const current = tabs.find(a => a.page === page && a.id === selected) ?? tabs.find(a => a.page === page);
 
   useLayoutEffect(() => {
+    if (notebook) {
+      notebook.setNotebookRails([left.current,right.current]);
+      return ()=>notebook.setNotebookRails([]);
+    }
     const book = scene?.current;
     if (!book) return;
     book.setTabRails(left.current, right.current);
     return () => book.setTabRails(null, null);
-  }, [scene, before.length, after.length]);
+  }, [scene, notebook, before.length, after.length]);
 
   useLayoutEffect(() => {
     // A jump can move the chosen tab to the opposite stack of pages.
@@ -50,10 +56,10 @@ export default function BookTabs({ annotations, page, scene, spread, onJump }: P
     show({ text, color, x, y: Math.max(8, Math.min(box.top, window.innerHeight - 112)) });
   }
 
-  function rail(marks: Annotation[], side: "left" | "right") {
+  function rail(marks: T[], side: "left" | "right") {
     if (!marks.length) return null;
     return <div ref={side === "left" ? left : right} className="book-tabs"
-      data-edge={scene ? side : "sheet"} hidden={!!scene} onScroll={() => show(undefined)}>
+      data-edge={scene || notebook ? side : "sheet"} hidden={!!scene || !!notebook} onScroll={() => show(undefined)}>
       {marks.map(mark => {
         const note = mark.type === "note";
         const label = note ? tr("Заметка на стр.") + " " + mark.page : tr("Закладка на стр. {0}", mark.page);
@@ -66,7 +72,7 @@ export default function BookTabs({ annotations, page, scene, spread, onJump }: P
           onFocus={e => { if (e.currentTarget.matches(":focus-visible")) peek(e.currentTarget, title, mark.color); }}
           onBlur={() => show(undefined)}
           onKeyDown={e => { if (e.code === "Space") e.stopPropagation(); }}
-          onClick={() => { show(undefined); select(mark.id); onJump(mark); }}>
+          onClick={e => { show(undefined); select(mark.id); onJump(mark,e.currentTarget.getBoundingClientRect()); }}>
           <span style={{ backgroundColor: mark.color }}>{mark.page}</span>
         </button>;
       })}

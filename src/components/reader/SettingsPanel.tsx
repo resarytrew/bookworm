@@ -2,10 +2,11 @@
 
 import { LanguageSwitch } from "../Language";
 import { useLanguage } from "@/lib/client/i18n";
+import { basePath } from "@/lib/client/api";
 import { BookOpen, Headphones, Keyboard, LampDesk, Layers, MousePointer2, Play, Type, type LucideIcon, Volume2, VolumeX, X } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { playFlip, playThud, beginStroke, toolTouch } from "@/lib/client/sound";
-import { lightEffects, soundLevel, type SoundChannel, FONTS, LIGHTS, PAPERS, ROOMS, Settings } from "@/lib/client/settings";
+import { lightEffects, soundLevel, type SoundChannel, DEFAULT_SETTINGS, FONTS, LIGHTS, PAPERS, ROOMS, Settings } from "@/lib/client/settings";
 
 function Section({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
   return (
@@ -52,7 +53,7 @@ function Slider(p: { label: string; value: number; min: number; max: number; ste
         {p.label}
         <span className="tabular-nums text-[#ebd4a1]">{p.show ?? p.value}</span>
       </span>
-      <input type="range" min={p.min} max={p.max} step={p.step} value={p.value} onChange={(e) => p.onChange(Number(e.target.value))} />
+      <input type="range" aria-label={p.label} aria-valuetext={p.show} min={p.min} max={p.max} step={p.step} value={p.value} onChange={(e) => p.onChange(Number(e.target.value))} />
     </label>
   );
 }
@@ -286,6 +287,25 @@ export function SoundControls({ s, update }: { s: Settings; update: (p: Partial<
   );
 }
 
+export function DeskSkinPicker({ s, update }: { s: Settings; update: (p: Partial<Settings>) => void }) {
+  const { tr } = useLanguage();
+  const skins = [
+    ["classic", tr("Классика"), "walnut.png"],
+    ["morning", tr("Утро у окна"), "morning.webp"],
+  ] as const;
+  return <Section title={tr("Оформление стола")} icon={Layers}>
+    <div className="grid grid-cols-2 gap-2">
+      {skins.map(([skin, label, image]) => (
+        <button key={skin} type="button" aria-pressed={s.deskSkin === skin} onClick={() => update({ deskSkin: skin })}
+          className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/15 text-[13px] hover:bg-white/10 aria-pressed:border-[#ebcd89] aria-pressed:bg-[#e4bf72]/15 aria-pressed:text-[#ffe8b7]">
+          <span className="h-14 w-full bg-cover bg-top" style={{ backgroundImage: `url("${basePath}/${image}")` }} />
+          <span className="m-auto px-1 py-1.5">{label}</span>
+        </button>
+      ))}
+    </div>
+  </Section>;
+}
+
 export default function SettingsPanel({
   s,
   update,
@@ -304,7 +324,13 @@ export default function SettingsPanel({
   ] as const;
   const [tab, setTab] = useState<(typeof groups)[number][0]>("scene");
   return (
-    <aside aria-label={tr("Настройки")} className="glass slidein absolute bottom-3 right-3 top-3 z-30 flex w-[min(340px,calc(100vw-24px))] flex-col rounded-3xl">
+    <aside aria-label={tr("Настройки")} className="glass slidein absolute bottom-3 right-3 top-3 z-30 flex w-[min(340px,calc(100vw-24px))] flex-col rounded-3xl"
+      onKeyDown={e => {
+        if (e.key === "Escape" && e.target instanceof HTMLInputElement && e.target.type === "range") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}>
       <div className="flex items-center gap-2 pl-4 pr-2 pt-2">
         <h2 className="mr-auto font-['PT_Serif'] text-lg">{tr("Настройки")}</h2>
         <LanguageSwitch />
@@ -327,6 +353,7 @@ export default function SettingsPanel({
       <div key={tab} className="thin-scroll flex-1 overflow-y-auto overscroll-contain px-3 pb-1">
         {tab === "scene" ? (
           <>
+            <DeskSkinPicker s={s} update={update} />
             <Section icon={LampDesk} title={tr("Освещение")}>
               <Chips value={s.light} options={Object.entries(LIGHTS).map(([k, l]) => [k as Settings["light"], tr(l.name)])} onChange={(light) => update({ light })} />
               <Slider label={tr("Яркость")} min={0.35} max={1.6} step={0.05} value={s.brightness} show={`${Math.round(s.brightness * 100)}%`} onChange={(brightness) => update({ brightness })} />
@@ -336,7 +363,8 @@ export default function SettingsPanel({
               <p className="text-xs text-white/65">{tr("Мерцание доступно для свечи и камина, когда выключено «Меньше движения».")}</p>
             </Section>
             <Section icon={Layers} title={tr("Стол")}>
-              <Chips value={s.room} options={Object.entries(ROOMS).map(([k, r]) => [k as Settings["room"], tr(r.name)])} onChange={(room) => update({ room })} />
+              {s.deskSkin === "classic" &&
+                <Chips value={s.room} options={Object.entries(ROOMS).map(([k, r]) => [k as Settings["room"], tr(r.name)])} onChange={(room) => update({ room })} />}
               <Slider label={tr("Наклон книги")} min={0} max={38} step={1} value={s.tilt} show={`${s.tilt}°`} onChange={(tilt) => update({ tilt })} />
               <Slider label={tr("Изгиб страниц")} min={0} max={1} step={0.05} value={s.pageCurl} show={`${Math.round(s.pageCurl * 100)}%`} onChange={(pageCurl) => update({ pageCurl })} />
               <Toggle label={tr("Меньше движения")} on={!!s.reducedMotion} onChange={reducedMotion => update({ reducedMotion })} />
@@ -347,6 +375,17 @@ export default function SettingsPanel({
           </>
         ) : tab === "reading" ? (
           <>
+            <Section icon={Type} title={tr("Текст на страницах книги")}>
+              <Slider label={tr("Чёткость текста")} min={0} max={1} step={.05} value={s.textSharpness}
+                show={Math.round(s.textSharpness * 100) + "%"} onChange={textSharpness => update({ textSharpness })} />
+              <Slider label={tr("Контрастность текста")} min={.5} max={1.75} step={.05} value={s.textContrast}
+                show={Math.round(s.textContrast * 100) + "%"} onChange={textContrast => update({ textContrast })} />
+              <button className="mt-2 cursor-pointer text-[13px] text-[#ebd4a1] underline underline-offset-4 disabled:cursor-default disabled:opacity-50"
+                disabled={s.textSharpness === DEFAULT_SETTINGS.textSharpness && s.textContrast === DEFAULT_SETTINGS.textContrast}
+                onClick={() => update({ textSharpness: DEFAULT_SETTINGS.textSharpness, textContrast: DEFAULT_SETTINGS.textContrast })}>
+                {tr("Сбросить")}
+              </button>
+            </Section>
             <Section icon={BookOpen} title={tr("Бумага")}>
               <PaperSwatches s={s} update={update} />
               <ScanControls s={s} update={update} />

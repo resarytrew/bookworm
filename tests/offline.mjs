@@ -14,6 +14,7 @@ const types = {
 };
 // Chrome disables PWA installation in incognito contexts. Use a temporary profile.
 const context = await chromium.launchPersistentContext("", { channel: "chrome", args: ["--enable-unsafe-swiftshader", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"],
+  locale: "en-US",
   viewport: process.env.BOOKWORM_TOUCH ? { width: 412, height: 860 } : { width: 940, height: 680 },
   hasTouch: !!process.env.BOOKWORM_TOUCH, reducedMotion: process.env.BOOKWORM_TTS && !process.env.BOOKWORM_TOUCH ? "no-preference" : "reduce" });
 const errors = [];
@@ -159,6 +160,21 @@ async function updateTest() {
 }
 
 async function narrationTest() {
+  // Roman chapter headings alone must not advance a Russian book to the end.
+  const demo = await staticProfile();
+  await demo.page.locator("input[type=file]").first().setInputFiles("public/demo.pdf");
+  await demo.button("Open book").waitFor();
+  await demo.button("Remind me in a week").click();
+  await demo.button("Open book").click();
+  const position = demo.page.locator('input[type=range][max="7"]');
+  const start = await position.inputValue();
+  await demo.button("Read aloud").click();
+  const controls = demo.page.locator('section[aria-label="Tiny Voca English"]');
+  await controls.getByRole("button", { name: "Read aloud" }).click();
+  await controls.getByText("No English text to read.").waitFor();
+  assert.equal(await position.inputValue(), start);
+  await demo.close();
+
   const { PDFDocument } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   for (const line of ["The morning was quiet. The sun was rising.", "A red bird began to sing.", "The wind moved through the trees.", "The book was open."]) {
@@ -213,8 +229,14 @@ async function narrationTest() {
   await page.getByRole("dialog").getByText("3 / 4", { exact: true }).waitFor();
   await page.getByRole("dialog").getByRole("button", { name: "Previous page" }).click();
   await play.waitFor();
+  await page.reload();
+  await button("Read aloud").click();
+  await panel.getByText("Voice available offline").waitFor();
+  await play.click();
+  await button("Pause").waitFor();
+  await button("Stop").click();
   await close();
-  console.log("Read aloud, automatic turns, offline replay and sentence highlighting passed");
+  console.log("Roman headings, automatic turns, offline reload, replay and sentence highlighting passed");
 }
 
 async function localTest() {
@@ -274,6 +296,22 @@ async function localTest() {
   await button("Bookmark").waitFor();
   await page.reload();
   await button("Bookmark").waitFor();
+  if (process.env.BOOKWORM_TOUCH) {
+    await button("Note (N)").tap();
+    const note = page.getByPlaceholder("Write in the margin…");
+    await page.touchscreen.tap(215, 480);
+    await note.fill("Mobile draft");
+    await button("Light blue").tap();
+    await page.touchscreen.tap(40, 110);
+    await button("Continue editing").tap();
+    assert.equal(await note.inputValue(), "Mobile draft");
+    await button("Done").tap();
+    await button("Contents and notes").tap();
+    await button("Notes").tap();
+    await page.locator("aside").getByText(/Mobile draft/).first().waitFor();
+    await page.keyboard.press("Escape");
+    console.log("Touch note placement, color selection, draft protection and save passed");
+  }
   await button("Back to library").click();
   const scan = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -487,7 +525,20 @@ async function remoteTest() {
 }
 
 try {
-  if (process.env.BOOKWORM_TTS) {
+  if (process.env.BOOKWORM_DESK_TEST) {
+    const { testDesk, testDeskSwitch, testMorningTools } = await import("./desk.mjs");
+    if (process.env.BOOKWORM_DESK_TEST !== "server") {
+      await testDesk(await staticProfile());
+      await testMorningTools(await staticProfile());
+      await testDeskSwitch(await staticProfile());
+    }
+    if (process.env.BOOKWORM_DESK_TEST !== "static") {
+      const app = next({ dev: false });
+      await app.prepare();
+      try { await testDesk(await profile(app.getRequestHandler())); }
+      finally { await app.close(); }
+    }
+  } else if (process.env.BOOKWORM_TTS) {
     await narrationTest();
   } else if (process.env.BOOKWORM_LARGE_DIR) {
     const { largeBooks } = await import("./large-books.mjs");

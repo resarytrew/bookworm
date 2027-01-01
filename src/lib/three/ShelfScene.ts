@@ -324,15 +324,18 @@ export class ShelfScene {
     this.wake();
   }
 
-  openSelected() {
-    if (this.inspecting) return;
+  openSelected(expectedId?: string) {
     const b = this.books[this.index];
-    if (b && !b.id) return this.onSample();
-    if (b && !this.opening) {
+    // The shelf controls can be ready one frame before their WebGL bindings.
+    if (!b || (expectedId !== undefined && expectedId !== b.id)) return false;
+    if (this.inspecting) return false;
+    if (!b.id) this.onSample();
+    else if (!this.opening) {
       this.opening = .001;
       this.onOpening(b.id);
       this.wake();
     }
+    return true;
   }
 
   private step(d: number) {

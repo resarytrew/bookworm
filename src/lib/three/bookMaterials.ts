@@ -1,8 +1,37 @@
 import * as THREE from "three";
 import { makeCanvas, paperFibres } from "@/lib/client/textures";
+import { paperEdges } from "./watercolour";
 
+// Limit the incident light before applying it to the ink. A specular
+// reflection over the finished page would turn black strokes grey.
+const mattePaperLight = `
+  vec3 light = totalDiffuse / max(diffuseColor.rgb, vec3(.001));
+  light *= vec3(.952,1.084,1.235);
+  outgoingLight = diffuseColor.rgb * light / (.265 + .87 * light);
+`;
+
+// Both the notebook and loose clippings use ink drawn onto a canvas.
+export function printedPaper(map: THREE.CanvasTexture, options: THREE.MeshStandardMaterialParameters) {
+  // Average glyph coverage in canvas space, then decode the filtered sample.
+  // Linear-light mipmaps otherwise wash out thin strokes at reading size.
+  map.colorSpace=THREE.NoColorSpace;
+  map.anisotropy=4;
+  const material=new THREE.MeshStandardMaterial({...options,map,roughness:.96});
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",
+      `diffuseColor *= sRGBTransferEOTF(texture2D(map, vMapUv));`
+    ).replace("#include <opaque_fragment>",
+      `${mattePaperLight}
+       ${paperEdges}
+       #include <opaque_fragment>`);
+  };
+  return material;
+}
+
+// All volumes use the same immutable fibre pattern. Only the UV scale varies.
+let fibrePattern: HTMLCanvasElement | undefined;
 export function fibreMap(aspect: number) {
-  const texture = new THREE.CanvasTexture(paperFibres());
+  const texture = new THREE.CanvasTexture(fibrePattern ??= paperFibres());
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(1.35, 1.35 * aspect);
   texture.anisotropy = 4;
@@ -11,6 +40,7 @@ export function fibreMap(aspect: number) {
 
 export function paperMaterial(
   fibres: THREE.Texture,
+  print: { paper: THREE.Color; adjustments: THREE.Vector2 },
   side: THREE.Side = THREE.FrontSide,
   verso?: THREE.Texture,
   fold = new THREE.Vector4(0, 0, 0, 0),
@@ -24,6 +54,9 @@ export function paperMaterial(
   });
   if (verso) material.defines = { ...material.defines, TURNING_LEAF: 1 };
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.printPaper = { value: print.paper };
+    shader.uniforms.printAdjustments = { value: print.adjustments };
+    shader.fragmentShader = "uniform vec3 printPaper;\nuniform vec2 printAdjustments;\n" + shader.fragmentShader;
     if (verso) {
       shader.uniforms.versoPrint = { value: verso };
       shader.fragmentShader = "uniform sampler2D versoPrint;\n" + shader.fragmentShader;
@@ -33,12 +66,43 @@ export function paperMaterial(
     }
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
-      `#include <map_fragment>
+      `const vec3 lumaWeights = vec3(.299, .587, .114);
+       bool lightInk = dot(printPaper, lumaWeights) < .5;
+       #ifdef USE_MAP
+         // Sample glyph coverage before sRGB decoding, just like the notebook.
+         vec4 page = texture2D(map, vMapUv);
+         vec3 rangeToInk = (lightInk ? vec3(1.) : vec3(0.)) - printPaper;
+         vec3 coverage = (page.rgb - printPaper) * sign(rangeToInk) / max(abs(rangeToInk), vec3(.2));
+         float ink = clamp(dot(coverage, lumaWeights), 0., 1.);
+         // Ignore paper grain and strongly coloured illustrations and markers.
+         float chroma = max(coverage.r,max(coverage.g,coverage.b)) - min(coverage.r,min(coverage.g,coverage.b));
+         float mask = smoothstep(.025,.14,ink) * (1. - smoothstep(.07,.22,chroma));
+         // A stroke stands out from its surroundings. Leave flat grey fills
+         // alone even when the contrast slider is at its maximum.
+         vec3 area = textureLod(map, vMapUv, 4.).rgb;
+         float detail = dot(page.rgb - area, lumaWeights) * (lightInk ? 1. : -1.);
+         float depthOfInk = max(abs(dot(page.rgb - printPaper, lumaWeights)), .04);
+         float contrast = printAdjustments.y - 1.;
+         // When fading ink, soften the transition across antialiased edges
+         // so the centre of a stroke never looks paler than its outline.
+         float threshold = .48 + min(contrast, 0.) * .92;
+         mask *= smoothstep(threshold, threshold + .2, detail / depthOfInk);
+         // Unsharp mask from the next coarser mip levels. Limit the bright
+         // side of each edge to avoid halos on the paper between letters.
+         vec3 blurred = texture2D(map, vMapUv, 1.5).rgb;
+         float edge = dot(page.rgb - blurred, lumaWeights) * (lightInk ? 1. : -1.);
+         float change = contrast * ink * (contrast > 0. ? 1. - ink : 1.);
+         change += printAdjustments.x * clamp(edge, -.08, .28);
+         page.rgb = clamp(page.rgb + rangeToInk * mask * max(change, -ink), 0., 1.);
+         diffuseColor *= sRGBTransferEOTF(page);
+       #endif
        float pulp = texture2D(bumpMap, vBumpMapUv).r;
-       diffuseColor.rgb *= 1.0 + (pulp - 0.51) * 0.31;`,
+       diffuseColor.rgb *= 1.0 + (pulp - 0.51) * 0.18;`,
     ).replace(
       "#include <opaque_fragment>",
-      `// Рассеянный свет сквозь тонкий лист, когда он повёрнут к лампе оборотом.
+      `${mattePaperLight}
+       if (lightInk) outgoingLight += diffuseColor.rgb * .2;
+       // Рассеянный свет сквозь тонкий лист, когда он повёрнут к лампе оборотом.
        #if NUM_SPOT_LIGHTS > 0
          IncidentLight through;
          getSpotLightInfo(spotLights[0], -vViewPosition, through);
@@ -47,8 +111,8 @@ export function paperMaterial(
          #ifdef TURNING_LEAF
            // Расфокусированная печать проступает только в контровом свете.
            vec2 reverseUv = vec2(1.0 - vMapUv.x, vMapUv.y);
-           vec3 ink = texture2D(versoPrint, reverseUv, 1.25).rgb;
-           float opacity = 1.0 - smoothstep(0.03, 0.62, dot(ink, vec3(0.21, 0.72, 0.07)));
+           vec3 reverseInk = sRGBTransferEOTF(texture2D(versoPrint, reverseUv, 1.25)).rgb;
+           float opacity = 1.0 - smoothstep(0.03, 0.62, dot(reverseInk, vec3(0.21, 0.72, 0.07)));
            transmitted *= 1.0 - 0.54 * opacity;
            outgoingLight *= 1.0 - 0.07 * opacity * facingAway;
            // На пологом сгибе видна светлая кромка рассеянного волокнами света.
@@ -64,6 +128,7 @@ export function paperMaterial(
          float shade = smoothstep(0.0, 0.15, depth) * (1.0 - smoothstep(0.17, 0.25, depth));
          outgoingLight *= 1.0 - fold.w * shade * 0.48;
        #endif
+       ${paperEdges}
        #include <opaque_fragment>`,
     );
   };

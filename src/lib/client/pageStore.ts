@@ -13,6 +13,7 @@ import { markBounds } from "./markLabels";
 import { PAPERS, Settings } from "./settings";
 import { scanCanvas, type ScanOptions } from "./scans";
 import { pageMask, regionAt } from "./smartZoom";
+import { drawPageMark } from "./pageMarks";
 import { hashString, makeCanvas, marbledPaper, ornament, rng, wrapText } from "./textures";
 
 interface Entry {
@@ -111,10 +112,15 @@ export class PageStore {
   private flash: { page: number; rects: Rect[] } | null = null;
   private speech: { page: number; rects: Rect[] } | null = null;
   private pinned = new Set<number>();
+  private prefetch?: number;
   private queue: number[] = [];
   private rendering = false;
   private clock = 0;
   private lining?: HTMLCanvasElement;
+  private spreadPreview?: { left: number; image: HTMLCanvasElement; deferLining: boolean };
+  setSpreadPreview(page: number, image: HTMLCanvasElement) {
+    this.spreadPreview = {left:page - page%2, image, deferLining:true};
+  }
   private disposed = false;
   maxAnisotropy = 8;
 
@@ -228,13 +234,22 @@ export class PageStore {
     return this.entry(n).texture;
   }
 
+  // A quick switch can precede the first PDF render. Never cache placeholder lines.
+  printedLeaf(n: number) {
+    const e = this.entries.get(n);
+    if (!e || (!e.raw && n > 0 && n <= this.count)) return null;
+    if (e.dirty) this.compose(e);
+    return e.canvas;
+  }
+
   private entry(n: number): Entry {
     n = Math.max(0, Math.min(n, this.count + 1));
     let e = this.entries.get(n);
     if (!e) {
       const canvas = makeCanvas(this.W, this.H);
       const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
+      // paperMaterial decodes the canvas after filtering the printed strokes.
+      texture.colorSpace = THREE.NoColorSpace;
       texture.anisotropy = this.maxAnisotropy;
       e = { n, canvas, texture, raw: null, inked: null, dirty: true, used: 0 };
       this.entries.set(n, e);
@@ -248,14 +263,38 @@ export class PageStore {
   /** Страницы, видимые сейчас (pin), и соседние — для предварительной отрисовки. */
   want(visible: number[]) {
     this.pinned = new Set(visible);
-    const around = visible.flatMap((n) => [n, n + 2, n - 2, n + 1, n - 1]);
-    for (const n of around) if (n >= 0 && n <= this.count + 1) this.entry(n);
+    for (const n of visible) this.entry(n);
     for (const n of visible) if (n >= 1 && n <= this.count) void this.getWords(n);
-    this.evict();
+    const neighbours = () => {
+      for (const n of visible) for (const page of [n+2,n-2,n+1,n-1]) {
+        if (page >= 0 && page <= this.count + 1 && !this.pinned.has(page)) this.entry(page);
+      }
+      this.evict();
+    };
+    clearTimeout(this.prefetch);
+    const preview = this.spreadPreview;
+    if (preview?.deferLining) {
+      this.prefetch = window.setTimeout(() => {
+        // Painting the full-size marbled endpaper is expensive. Do it after the switch.
+        preview.deferLining = false;
+        if (preview.left === 0) this.invalidate(0);
+        if (preview.left + 1 > this.count) this.invalidate(this.count + 1);
+        neighbours();
+      }, 120);
+    } else neighbours();
   }
 
-  private evict() {
-    const limit = matchMedia("(pointer: coarse)").matches ? 8 : 16;
+  keepSpread() {
+    clearTimeout(this.prefetch);
+    this.queue = this.queue.filter(n => this.pinned.has(n));
+    this.setDraft(null);
+    this.setSpeech(null);
+    this.setFlash(null);
+    this.thumbnails.clear();
+    this.evict(this.pinned.size);
+  }
+
+  private evict(limit = matchMedia("(pointer: coarse)").matches ? 8 : 16) {
     if (this.entries.size <= limit) return;
     const old = [...this.entries.values()].filter((e) => !this.pinned.has(e.n)).sort((a, b) => a.used - b.used);
     for (const e of old.slice(0, this.entries.size - limit)) {
@@ -397,6 +436,14 @@ export class PageStore {
     };
   }
 
+  // A short-lived store for a neighbouring volume needs no WebGL textures or OCR.
+  async deskLeaf(n: number) {
+    const canvas = makeCanvas(this.W,this.H);
+    const raw = n>=1 && n<=this.count ? await this.renderRaw(n,this.W,this.H) : null;
+    this.compose({ n, canvas, raw, inked: null, dirty:true });
+    return canvas;
+  }
+
   private compose(e: Omit<Entry, "texture" | "used"> & { texture?: THREE.CanvasTexture }) {
     e.dirty = false;
     const { W, H } = this;
@@ -405,6 +452,15 @@ export class PageStore {
     const left = e.n % 2 === 0;
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
+    const preview = this.spreadPreview;
+    if (!e.raw && preview && e.n - e.n%2 === preview.left &&
+        (preview.deferLining || (e.n > 0 && e.n <= this.count))) {
+      // Includes marks and paper shading. Replace the whole preview when the original arrives.
+      const { image } = preview;
+      ctx.drawImage(image,left ? 0 : image.width/2,0,image.width/2,image.height,0,0,W,H);
+      if (e.texture) e.texture.needsUpdate = true;
+      return;
+    }
     ctx.fillStyle = p.paper;
     ctx.fillRect(0, 0, W, H);
 
@@ -633,41 +689,8 @@ export class PageStore {
           ctx.stroke();
         }
       }
-      if (a.type === "note") {
-        note++;
-        const s = W * 0.042;
-        const x = Math.min(W - s - 4, Math.max(4, (d.x ?? 0.5) * W - s / 2));
-        const y = Math.min(H - s - 4, Math.max(4, (d.y ?? 0.5) * H - s / 2));
-        ctx.shadowColor = "rgba(0,0,0,0.35)";
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 4;
-        ctx.fillStyle = a.color;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + s, y);
-        ctx.lineTo(x + s, y + s * 0.7);
-        ctx.lineTo(x + s * 0.7, y + s);
-        ctx.lineTo(x, y + s);
-        ctx.fill();
-        ctx.shadowColor = "transparent";
-        ctx.fillStyle = "rgba(0,0,0,0.7)";
-        ctx.font = `bold ${s * 0.56}px 'PT Serif', serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(note), x + s / 2, y + s / 2);
-      }
-      if (a.type === "bookmark") {
-        const x = n % 2 === 0 ? W * 0.07 : W * 0.88;
-        ctx.fillStyle = a.color;
-        ctx.globalAlpha = 0.92;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x + W * 0.045, 0);
-        ctx.lineTo(x + W * 0.045, H * 0.075);
-        ctx.lineTo(x + W * 0.0225, H * 0.06);
-        ctx.lineTo(x, H * 0.075);
-        ctx.fill();
-      }
+      if (a.type === "note") note++;
+      if (a.type === "note" || a.type === "bookmark") drawPageMark(ctx,a,W,H,n%2===0,note);
       ctx.restore();
     }
     if (!preview && this.speech?.page === n) {
@@ -795,11 +818,13 @@ export class PageStore {
   }
 
   releaseGraphics() {
+    clearTimeout(this.prefetch);
     this.queue = [];
     this.pinned.clear();
     this.annotations = [];
     this.flash = this.draft = null;
     this.lining = this.previewSource = undefined;
+    this.spreadPreview = undefined;
     this.entries.forEach((e) => e.texture.dispose());
     this.entries.clear();
     this.thumbnails.clear();

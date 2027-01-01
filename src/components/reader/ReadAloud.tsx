@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, Square, X } from "lucide-react";
 import { useLanguage } from "@/lib/client/i18n";
 import { basePath } from "@/lib/client/api";
-import { Narration, type Spoken } from "@/lib/client/narration";
+import { Narration, sentences, type Spoken } from "@/lib/client/narration";
 import type { PageStore } from "@/lib/client/pageStore";
 import { rectsForRange } from "@/lib/client/pdf";
 import type { BookScene } from "@/lib/three/BookScene";
@@ -29,7 +29,10 @@ export default function ReadAloud({ store, scene, page, onPage, onLine, close, m
   const expected = useRef(page);
   const busy = state === "loading" || state === "playing" || state === "paused";
 
+  const attempt = useRef(0);
+  const [offlineReady, setOfflineReady] = useState<boolean>();
   const clear = useCallback(() => {
+    attempt.current++;
     session.current?.close();
     session.current = null;
     cursor.current = null;
@@ -38,6 +41,21 @@ export default function ReadAloud({ store, scene, page, onPage, onLine, close, m
   }, [store, onLine]);
 
   useEffect(() => clear, [clear]);
+  useEffect(() => {
+    if (!navigator.serviceWorker?.controller || !window.caches || state === "loading") return;
+    let active = true;
+    void (async () => {
+      const prefix = "bookworm-shell:" + (await navigator.serviceWorker.ready).scope + ":";
+      const name = (await caches.keys()).filter(key=>key.startsWith(prefix)).at(-1);
+      if (!name) return;
+      const cache = await caches.open(name);
+      const paths = new Set((await cache.keys()).map(r=>new URL(r.url).pathname));
+      const files = ["worker.mjs","ort.wasm.min.mjs","model.json","lexicon.tsv","model.onnx",
+        "ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm"];
+      if (active) setOfflineReady(files.every(file=>paths.has(basePath+"/tts/v1/"+file)));
+    })().catch(()=>{ if (active) setOfflineReady(false); });
+    return ()=>{active=false;};
+  }, [state]);
 
   const stop = useCallback((next: "idle" | "empty" | "error" = "idle") => {
     clear();
@@ -45,8 +63,8 @@ export default function ReadAloud({ store, scene, page, onPage, onLine, close, m
   }, [clear]);
 
   useEffect(() => {
-    if (session.current && page !== expected.current) stop();
-  }, [page, stop]); // Manual navigation cancels the queue.
+    if (busy && page !== expected.current) stop();
+  }, [page, stop, busy]); // Manual navigation cancels the queue.
 
   async function start(nextVoice = voice, nextSpeed = speed) {
     // Discard pre-generated audio but keep the highlighted sentence in place.
@@ -55,10 +73,18 @@ export default function ReadAloud({ store, scene, page, onPage, onLine, close, m
     const from = cursor.current?.page === page ? cursor.current.from : 0;
     expected.current = page;
     setState("loading");
+    const run = ++attempt.current;
     let current: Narration;
     try {
+      // Skip front matter without moving the reader or downloading a voice.
+      for (let n = page; n <= store.count; n++) {
+        const words = await store.getWords(n);
+        if (attempt.current !== run) return;
+        if (sentences(words,n).length) break;
+        if (n === store.count) return stop("empty");
+      }
       current = new Narration(basePath, nextVoice, nextSpeed);
-    } catch { stop("error"); return; }
+    } catch { if (attempt.current === run) stop("error"); return; }
     session.current = current;
     try {
       const spoken = await current.read(store, page, async line => {
@@ -121,7 +147,9 @@ export default function ReadAloud({ store, scene, page, onPage, onLine, close, m
     </div>
     {!busy && <p role="status" className="max-w-72 px-2 pb-1 text-center text-xs text-white/80">
       {state === "error" ? tr("Не удалось запустить озвучку. Проверьте подключение и повторите.") :
-        state === "empty" ? tr("Нет английского текста для чтения.") : tr("Tiny Voca English · первая загрузка 40 МБ")}
+        state === "empty" ? tr("Нет английского текста для чтения.") :
+        offlineReady ? tr("Голос доступен без сети") : tr("Tiny Voca English · первая загрузка 40 МБ")}
     </p>}
+    {state === "paused" && offlineReady === false && <p role="status" className="px-2 pb-1 text-xs">{tr("Голос не сохранён. Повторите запуск с сетью.")}</p>}
   </section>;
 }

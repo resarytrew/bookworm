@@ -1,6 +1,8 @@
 "use client";
 
 import { LanguageSwitch } from "./Language";
+import { deskEnabled, deskPath } from "@/lib/client/deskStore";
+import { LampDesk } from "lucide-react";
 import { useLanguage } from "@/lib/client/i18n";
 import {
   ArrowUpDown,
@@ -75,7 +77,7 @@ const SORTS = {
 
 const progress = (b: BookMeta) => (b.lastOpenedAt ? Math.round((b.lastPage / b.pageCount) * 100) : 0);
 
-export default function Library() {
+export default function Library({ choose }: { choose?: (id?: string) => void }) {
   const { tr, language } = useLanguage();
   const router = useRouter();
   const reminder = useBackupReminder();
@@ -241,13 +243,14 @@ export default function Library() {
           (id) => setSelected(id),
           (id, canvas, lit) => {
             const file = files.current.get(id)?.id ?? id;
+            if (choose) return choose(file);
             keepCover(file, canvas, lit);
             navigate(router, readerPath(file));
           },
           () => fileInput.current?.click(),
           (id) => {
             setOpening(true);
-            if (!navigator.onLine && navigator.serviceWorker?.controller) return;
+            if (choose || (!navigator.onLine && navigator.serviceWorker?.controller)) return;
             const file = files.current.get(id)?.id ?? id;
             startOpening(file);
             router.prefetch(readerPath(file));
@@ -264,7 +267,7 @@ export default function Library() {
       shelf.current?.dispose();
       shelf.current = null;
     };
-  }, [router]);
+  }, [router, choose]);
 
   useEffect(() => {
     if (!ready || !shelf.current || caseView) return;
@@ -293,14 +296,19 @@ export default function Library() {
 
   const open = useCallback(
     (id: string) => {
-      if (!caseView && !listView && id === current?.id && shelf.current) shelf.current.openSelected();
-      else navigate(router, readerPath(files.current.get(id)?.id ?? id));
+      if (choose) return choose(files.current.get(id)?.id ?? id);
+      if (!caseView && !listView && id === current?.id && shelf.current?.openSelected(id)) return;
+      navigate(router, readerPath(files.current.get(id)?.id ?? id));
     },
-    [caseView, listView, current?.id, router],
+    [caseView, listView, current?.id, router, choose],
   );
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (choose && e.key === "Escape" && !panel && !importing && !inspecting && !moveIds && query === null) {
+        choose();
+        return;
+      }
       if (importing || panel || moveIds || caseView || opening || e.metaKey || e.altKey || e.ctrlKey) return;
       if (inspecting) {
         if (e.key === "Escape") finishInspection();
@@ -321,7 +329,7 @@ export default function Library() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [visible, index, current, panel, open, opening, inspecting, finishInspection, caseView, moveIds, importing]);
+  }, [visible, index, current, panel, open, opening, inspecting, finishInspection, caseView, moveIds, importing, choose, query]);
 
   const startImport = (files: ImportItem[]) => {
     setPanel(null);
@@ -404,6 +412,12 @@ export default function Library() {
       <div aria-hidden="true" className="cabinet-light" />
       <header inert={opening || inspecting} className="library-tools relative z-20 flex items-center justify-between gap-1 p-2 sm:p-3">
         <div className="flex items-center gap-1">
+          {choose && <button className="btn-ghost flex items-center gap-1" onClick={() => choose()}>
+            <ChevronLeft size={18} />{tr("К столу")}</button>}
+          {deskEnabled && !choose && <button className="btn-ghost hidden items-center gap-2 lg:flex"
+            title={tr("Мой стол")} aria-label={tr("Мой стол")} onClick={() => navigate(router, deskPath())}>
+            <LampDesk size={19}/><span className="hidden xl:inline">{tr("Мой стол")}</span>
+          </button>}
           {ready && !empty && <button className="case-toggle" data-on={caseView} aria-pressed={caseView}
             aria-label={tr("Полки")} title={tr("Книжный шкаф")} onClick={() => {
               setView(caseView ? "book" : "case");
@@ -485,7 +499,7 @@ export default function Library() {
       {!online && cloud && !inspecting && !opening && !panel && <p role="status" className="backup-reminder glass rounded-2xl px-3 py-2 text-xs text-[#ebd4a1]">
         {tr("Без сети · Правки синхронизируются после подключения")}
       </p>}
-      {(online || !savedCode()) && reminder.due && !!books?.length && !panel && !opening && !inspecting && !importing && !queue.notice && query === null &&
+      {(online || !savedCode()) && !choose && reminder.due && !!books?.length && !panel && !opening && !inspecting && !importing && !queue.notice && query === null &&
         <BackupReminder open={() => setPanel("backup")} later={reminder.later} />}
 
       <input
@@ -585,6 +599,8 @@ export default function Library() {
                   </span>
                 </span>
               </button>
+              {deskEnabled && !choose && <button className="btn-ghost hidden lg:block" title={tr("На стол")} aria-label={tr("На стол") + " · " + b.title}
+                onClick={() => navigate(router, deskPath(groups.selected.get(b.id)?.id ?? b.id))}><LampDesk size={18}/></button>}
               {groups.members.get(b.id)!.length > 1 && <button className="btn-ghost" aria-label={tr("Форматы книги") + " · " + b.title}
                 onClick={() => { setSelected(b.id); setPanel("formats"); }}>{groups.members.get(b.id)!.length}×</button>}
               <button className="icon-btn" aria-label={tr("Изменить") + " · " + b.title}
@@ -633,8 +649,12 @@ export default function Library() {
             <Pencil size={18} />
           </button>
           <button className="binding-button" onClick={() => open(current.id)}>
-            <BookOpen size={18} /> {current.lastOpenedAt ? tr("Продолжить чтение") : tr("Открыть книгу")}
+            <BookOpen size={18} /> {choose ? tr("На стол") : current.lastOpenedAt ? tr("Продолжить чтение") : tr("Открыть книгу")}
           </button>
+          {deskEnabled && !choose && <button className="btn-ghost hidden items-center gap-2 lg:flex"
+            onClick={() => navigate(router, deskPath(groups.selected.get(current.id)?.id ?? current.id))}>
+            <LampDesk size={18}/>{tr("На стол")}
+          </button>}
           {members.length > 1 ? <button className="btn-ghost" aria-label={tr("Форматы книги")}
             onClick={() => { setSelected(current.id); setPanel("formats"); }}>{activeFormat} ▾</button> :
           <button className="icon-btn" onClick={() => setPanel("delete")} aria-label={tr("Удалить")} title={tr("Удалить")}>
@@ -674,7 +694,7 @@ export default function Library() {
       {panel === "bulk" && books && <BulkClassification books={books} ids={bulkIds} refresh={refresh}
         close={done => { setPanel(null); if (done) setRevision(r => r + 1); }} />}
       {queue.notice && !panel && <p role="status" className="glass pointer-events-none fixed left-1/2 top-16 z-40 max-w-[90vw] -translate-x-1/2 truncate rounded-full px-4 py-2 text-sm">{queue.notice}</p>}
-      {panel === "backup" && <LibraryBackup last={reminder.last} onExport={reminder.exported} onClose={() => setPanel(null)} onLamp={setLamp} refresh={refresh} count={(records?.length ?? 0) + archived.length} />}
+      {panel === "backup" && <LibraryBackup last={reminder.last} onExport={reminder.exported} onRestore={reminder.later} onClose={() => setPanel(null)} onLamp={setLamp} refresh={refresh} count={(records?.length ?? 0) + archived.length} />}
 
       {error && (
         <div className="glass rise fixed left-1/2 top-16 z-40 flex w-[min(440px,92vw)] -translate-x-1/2 items-center gap-2 rounded-2xl py-2 pl-4 pr-2 text-sm text-red-200">
@@ -741,6 +761,7 @@ export default function Library() {
       )}
       {panel === "delete" && current && members.length === 1 && (
         <Modal title={tr("Убрать с полки?")} onClose={() => setPanel(null)}>
+          <p className="mb-2 text-sm">{tr("Ссылки в выписках станут недоступны до возврата файла.")}</p>
           <p className="mb-5 text-sm text-white/65">
             {savedCode() ? tr("Удалить «{0}» с этого устройства? Синхронизированные пометки и прогресс сохранятся. Чтобы вернуть их, добавьте тот же файл.", current.title) : tr("«{0}» будет удалена вместе с закладками и заметками {1}.", current.title, tr("в этом браузере"))}
           </p>

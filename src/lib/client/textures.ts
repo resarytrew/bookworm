@@ -264,7 +264,7 @@ export function pageEdges(paper: string, vertical = false, leavesPerTile?: numbe
   return c;
 }
 
-function oakGrain(ctx: CanvasRenderingContext2D, size: number) {
+function oakGrain(ctx: CanvasRenderingContext2D, size: number, morning=false) {
   const pixels = ctx.createImageData(size, size);
   const noise = noiseField(7);
   const random = rng(317);
@@ -280,12 +280,13 @@ function oakGrain(ctx: CanvasRenderingContext2D, size: number) {
       let tone = 1 + 0.34 * noise(u / 430, wavy / 70) + 0.16 * noise(u / 150, fibre / 5)
         + 0.23 * noise(u / 75, fibre / 1.8) + 0.23 * pores + (random() - 0.5) * 0.125
         - 0.16 * Math.max(0, ring) ** 6 - (pores < -0.36 ? 0.23 : 0);
-      if (seam < 2) tone *= 0.35;
+      if (morning) tone = .25 + tone*.75;
+      if (seam < 2) tone *= morning ? .72 : .35;
       if (seam === 2) tone *= 1.22;
       const k = (y * size + x) * 4;
-      pixels.data[k] = 107 * tone;
-      pixels.data[k + 1] = 61 * tone ** 1.2;
-      pixels.data[k + 2] = 32 * tone ** 1.35;
+      pixels.data[k] = (morning?188:107) * tone;
+      pixels.data[k + 1] = (morning?132:61) * tone ** 1.2;
+      pixels.data[k + 2] = (morning?88:32) * tone ** 1.35;
       pixels.data[k + 3] = 255;
     }
   }
@@ -293,15 +294,15 @@ function oakGrain(ctx: CanvasRenderingContext2D, size: number) {
 }
 
 export function deskTexture(room: string) {
-  const S = room === "oak" ? 1536 : 1024;
+  const S = room === "oak" || room === "morning" ? 1536 : 1024;
   const c = makeCanvas(S, S);
   const ctx = c.getContext("2d")!;
   if (room === "dark") {
     ctx.fillStyle = "#19171c";
     ctx.fillRect(0, 0, S, S);
     speckle(ctx, S, S, 70000, 5, 0.03);
-  } else if (room === "oak") {
-    oakGrain(ctx, S);
+  } else if (room === "oak" || room === "morning") {
+    oakGrain(ctx, S, room==="morning");
   } else {
     const r = rng(hashString(room));
     const base = room === "felt" ? "#16452f" : "#4a1a17";

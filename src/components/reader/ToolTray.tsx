@@ -1,9 +1,56 @@
 "use client";
 
 import { useLanguage } from "@/lib/client/i18n";
+import { useCallback, useState, type ReactNode } from "react";
 import type { Tool } from "@/lib/three/BookScene";
+import { INK_COLORS, MARK_COLORS, MARK_COLOR_NAMES } from "./Popovers";
 
 export type InkTool = Exclude<Tool, "hand">;
+
+export const TOOL_COLORS: Record<Tool,string> = {
+  hand: "#d9b995", pen: "#1d3a8a", pencil: "#2b2b2b", highlight: "#f7d648",
+  underline: "#c0392b", note: "#f7d648", eraser: "#eceae4",
+};
+
+const UNDERLINE_COLORS = [TOOL_COLORS.underline, ...MARK_COLORS];
+
+export function useToolTray() {
+  const [tool, setTool] = useState<Tool>("hand");
+  const [toolOptions, setToolOptions] = useState(false);
+  const [colors, setColors] = useState(TOOL_COLORS);
+  const pickTool = useCallback((next: Tool) => {
+    setToolOptions(open => next === tool
+      ? !open && next !== "hand" && next !== "eraser"
+      : next === "highlight" || next === "underline");
+    setTool(next);
+  }, [tool]);
+  const pickColor = (color: string) => setColors(v => ({ ...v, [tool]: color }));
+  return { tool, toolOptions, colors, pickTool, pickColor, setToolOptions };
+}
+
+export function ToolPalette({ tool, color, onPick, children }: {
+  tool: Tool;
+  color: string;
+  onPick: (color: string) => void;
+  children?: ReactNode;
+}) {
+  const { tr } = useLanguage();
+  const palette = tool === "underline" ? UNDERLINE_COLORS :
+    tool === "pen" || tool === "pencil" ? INK_COLORS : MARK_COLORS;
+  return (
+    <div className="glass rise flex items-center gap-3 rounded-full px-4 py-2 max-[380px]:gap-1.5 max-[380px]:px-2">
+      {palette.map(c => {
+        const name = tr(MARK_COLOR_NAMES[MARK_COLORS.indexOf(c)] ?? "Цвет");
+        return (
+          <button key={c} type="button" title={name} aria-label={name} aria-pressed={color === c}
+            className={`h-7 w-7 cursor-pointer rounded-full border-2 ${color === c ? "border-white" : "border-white/20"}`}
+            style={{ background: c }} onClick={() => onPick(c)} />
+        );
+      })}
+      {children}
+    </div>
+  );
+}
 
 export const TOOL_KEYS: Record<string, Tool | undefined> = {
   KeyH: "highlight", KeyU: "underline", KeyP: "pen", KeyG: "pencil",
@@ -94,7 +141,7 @@ export default function ToolTray({
 }) {
   const { tr } = useLanguage();
   return (
-    <div className="flex h-14 items-end overflow-hidden">
+    <div className="desk-pens flex h-14 items-end overflow-hidden">
       {(Object.keys(TOOL_LABELS) as Tool[]).map((t) => (
         <button
           key={t}

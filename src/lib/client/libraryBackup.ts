@@ -1,3 +1,5 @@
+import { deskStore } from "./deskStore";
+import { decodeDesks, deskPositions, hasDeskContent, mapDesks, mergeDesks, remapDesk } from "./deskState";
 import { type Annotation, type BookMeta, MAX_FILE_SIZE } from "../types";
 import { bookHash } from "./bookSource";
 import { checkSpace, warnMobile } from "./capacity";
@@ -29,7 +31,7 @@ const snapshot = (a: NoteVersion) => ({ ...portable(a), ...(a.draft ? { draft: t
 // Keep only known reader preferences. Connection codes and device credentials never enter the archive.
 function preferences(value: Partial<Settings>) {
   const clean = sanitize(value);
-  return Object.fromEntries([...Object.keys(DEFAULT_SETTINGS), "reducedMotion"].filter(k =>
+  return Object.fromEntries([...Object.keys(DEFAULT_SETTINGS), "reducedMotion", "morningScene"].filter(k =>
     Object.hasOwn(value, k)).map(k => [k, clean[k as keyof Settings]]));
 }
 
@@ -83,10 +85,13 @@ async function versions(id: string, marks: Annotation[]) {
 export async function exportLibrary(password: string, progress: Progress) {
   const owner = identity();
   const books = await listBooks();
-  if (!books.length) throw new Error(tr("Библиотека пуста"));
-  const writer = await archiveWriter(password);
+  const savedDesk = await (await deskStore()).read();
+  if (!books.length && !hasDeskContent(savedDesk)) throw new Error(tr("Библиотека пуста"));
+  const ids = new Map(books.map(b => [b.id, b.id]));
+  const desk = savedDesk ? mapDesks(savedDesk, state => remapDesk(state, ids)) : undefined;
+  const writer = await archiveWriter(password, !!desk);
   const settings = preferences(localSettings());
-  await writer.json({ count: books.length, settings, lamp: localStorage.getItem("bookworm.shelf.lamp") !== "off" });
+  await writer.json({ count: books.length, settings, desk, lamp: localStorage.getItem("bookworm.shelf.lamp") !== "off" });
   for (const [i, item] of books.entries()) {
     if (identity() !== owner) throw new Error(tr("Библиотека изменилась. Обновите страницу."));
     progress(i, books.length, item.title);
@@ -130,14 +135,23 @@ export async function inspectLibrary(file: Blob, password: string, progress: Pro
   const owner = identity();
   const cursor = await archiveReader(file, password);
   const reader = cursor();
-  const { count, settings, lamp } = await reader.json();
-  if (!Number.isSafeInteger(count) || count < 1 || count > file.size / 40 || typeof lamp !== "boolean")
+  const { count, settings, lamp, desk: rawDesk } = await reader.json();
+  if (!reader.withDesk && rawDesk !== undefined) throw Error("Invalid desk version");
+  const desk = reader.withDesk ? decodeDesks(rawDesk) : undefined;
+  const positions = deskPositions(desk);
+  const found = new Set<string>();
+  if (!Number.isSafeInteger(count) || count < (hasDeskContent(desk) ? 0 : 1) || count > file.size / 40 || typeof lamp !== "boolean")
     throw new Error("Invalid library");
   const defaults = sanitize(preferences(settings));
   let annotations = 0, archived = 0, largest = 0;
   for (let i = 0; i < count; i++) {
     const entry: Entry = await reader.json();
     checkEntry(entry);
+    const position = positions.get(entry.book.id);
+    if (position !== undefined) {
+      if (found.has(entry.book.id) || position > entry.book.pageCount) throw Error("Invalid desk position");
+      found.add(entry.book.id);
+    }
     progress(i, count, entry.book.title);
     const { size, sha256 } = entry.book;
     largest = Math.max(largest, size);
@@ -149,12 +163,14 @@ export async function inspectLibrary(file: Blob, password: string, progress: Pro
     if (entry.book.archivedAt) archived++;
   }
   reader.finish();
+  if (positions.size !== found.size) throw Error("Missing desk book");
 
-  async function restore(includeSettings: boolean, report: Progress) {
+  async function restore(includeSettings: boolean, report: Progress, includeDesks = true) {
     warnMobile(largest);
     const source = cursor();
     await source.json();
     const books = await listBooks();
+    const restoredIds = new Map<string, string>();
     let added = 0, merged = 0, conflicts = 0, imported = 0;
     for (let i = 0; i < count; i++) {
       if (identity() !== owner) throw new Error("Library changed");
@@ -186,6 +202,7 @@ export async function inspectLibrary(file: Blob, password: string, progress: Pro
           if (position) localStorage.setItem(focus + sha256, JSON.stringify(position));
         }
       }
+      restoredIds.set(book.id, dest.id);
       const known = new Map(existing.map(a => [a.id, a]));
       for (const a of marks) {
         const old = known.get(a.id);
@@ -201,11 +218,29 @@ export async function inspectLibrary(file: Blob, password: string, progress: Pro
         await versions(dest.id, existing));
     }
     source.finish();
+    if (identity() !== owner) throw Error("Library changed");
+    let desksAdded = 0;
+    if (desk && includeDesks) {
+      const store = await deskStore();
+      const incoming = mapDesks(desk, state => remapDesk(state, restoredIds));
+      const merge = async () => {
+        const local = await store.read();
+        const next = mergeDesks(local, incoming, tr("Мой стол"));
+        desksAdded = next.desks.length - (local?.desks.length ?? 0);
+        if (desksAdded) await store.write(next);
+      };
+      if (navigator.locks) await navigator.locks.request(store.name, { ifAvailable: true }, lock => {
+        if (!lock) throw new DOMException(tr("Стол открыт в другой вкладке."), "AbortError");
+        return merge();
+      });
+      else await merge();
+    }
     if (includeSettings) {
+      if (identity() !== owner) throw Error("Library changed");
       saveLocalSettings(defaults);
       localStorage.setItem("bookworm.shelf.lamp", lamp ? "on" : "off");
     }
-    return { added, merged, conflicts, imported };
+    return { added, merged, conflicts, imported, desksAdded };
   }
-  return { count: count as number, annotations, archived, restore };
+  return { count: count as number, annotations, archived, withDesk: reader.withDesk, restore };
 }

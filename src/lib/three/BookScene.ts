@@ -1,17 +1,24 @@
 "use client";
 
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { contactShadow, coverMaterial, fibreMap, headbands, paperMaterial, silkRibbon } from "./bookMaterials";
+import { BookModel, grid, NX, NY, EDGE_LAYERS, LEAVES_PER_TILE } from "./BookModel";
+import { DeskWorld } from "./DeskWorld";
+import { DeskObjects, rememberSpread } from "./DeskObjects";
+import type { DeskSession } from "@/lib/client/deskSession";
+import { bound, morningHome, overviewOrigin } from "@/lib/client/deskState";
+import { AcademicNotebook } from "./AcademicNotebook";
+import { DeskCards } from "./DeskCards";
+import { markQuote } from "@/lib/client/markLabels";
+import type { Camera } from "@/lib/client/readingTrail";
+import { paperMaterial } from "./bookMaterials";
+import { paperWash } from "./watercolour";
 import { dragTurn, gutterX, hinge, pageBow, pageHeight, pageSpan, pageStacks, setPageCurl, turnBatches } from "./pageShape";
-import { boardLining, highlighter } from "./bookDetails";
+import { highlighter } from "./bookDetails";
 import type { Annotation } from "@/lib/types";
 import type { PageStore } from "@/lib/client/pageStore";
 import { selectionData, rectsForRange, Word, wordAt } from "@/lib/client/pdf";
 import { lightEffects, LIGHTS, PAPERS, ROOMS, Settings } from "@/lib/client/settings";
-import { candleHolder, deskMaterial, fountainPen } from "./desk";
-import { giltCover, jacket } from "@/lib/client/binding";
-import { cloth, frontCover, makeCanvas, pageEdges } from "@/lib/client/textures";
+import { pageEdges } from "@/lib/client/textures";
 import { inkAt, inkDistance, strokeData } from "@/lib/client/inkBounds";
 import { beginStroke, playFlip, playSettle, playThud, toolTouch } from "@/lib/client/sound";
 
@@ -20,6 +27,9 @@ export type Tool = "hand" | "highlight" | "underline" | "pen" | "pencil" | "eras
 const TURN_EDGE = 0.30; // Fraction of each page available for a single-click turn.
 
 export interface BookEvents {
+  onDeskCamera?: (camera: Camera) => void;
+  onRead?: () => void;
+  onDesk?: () => void;
   onSpread: (spread: number, page: number, single: boolean) => void;
   onNoteOpen: (a: Annotation, x: number, y: number) => void;
   onNotePlace: (page: number, px: number, py: number, x: number, y: number) => void;
@@ -59,73 +69,23 @@ interface Sheet {
 const clamp = THREE.MathUtils.clamp;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-const NX = 72;
-const NY = 44;
-const EDGE_LAYERS = 32;
-const LEAVES_PER_TILE = 64;
-
-function grid(nx: number, ny: number) {
-  const g = new THREE.BufferGeometry();
-  const count = (nx + 1) * (ny + 1);
-  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-  const uv = new Float32Array(count * 2);
-  const index: number[] = [];
-  for (let j = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++) {
-      const k = j * (nx + 1) + i;
-      uv[k * 2] = i / nx;
-      uv[k * 2 + 1] = j / ny;
-      if (i < nx && j < ny) index.push(k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1);
-    }
-  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  g.setIndex(index);
-  return g;
-}
-
-function canvasTexture(c: HTMLCanvasElement) {
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
 export class BookScene {
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(21, 1, 0.05, 60);
-  private book = new THREE.Group();
-  private leftGroup = new THREE.Group();
-  private leftInner = new THREE.Group();
-  private spine: THREE.Mesh;
-  private ribbon: THREE.Mesh;
+  private model: BookModel;
+  private readonly world: DeskWorld;
   private opening = -1;
   private curlChanged = false; // A page curl change needs new stack geometry
-  private PH: number;
   private spread: number;
   private shownLeft: number;
   private shownRight: number;
   private thL = 0;
   private thR = 0;
-  private leftPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private rightPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private walls: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private sheets: Sheet[] = [];
   private preview: Sheet | null = null;
-  private leftFold = new THREE.Vector4(0, 0, 0, 0);
-  private rightFold = new THREE.Vector4(1, 0, 0, 0);
   private liftTarget = 0;
   private gripTarget = 0;
   private liftVelocity = 0;
   private tabRails = new Map<-1 | 1, HTMLElement>();
   private annotations: Annotation[] = [];
-  private fibres: THREE.CanvasTexture;
-  private contact: THREE.Mesh;
-  private ambient = new THREE.AmbientLight();
-  private lamp = new THREE.SpotLight();
-  private desk = deskMaterial();
-  private pen = fountainPen();
-  private candle = candleHolder();
-  private edgeTex: THREE.CanvasTexture;
   private raycaster = new THREE.Raycaster();
   private clock = new THREE.Timer();
   private raf = 0;
@@ -139,6 +99,16 @@ export class BookScene {
   private zoomPivot?: { point: THREE.Vector3; ndc: THREE.Vector2 };
   private pan = new THREE.Vector2();
   private panTarget = new THREE.Vector2();
+  private active = new THREE.Group();
+  private objects?: DeskObjects;
+  private bookId?: string;
+  private spare?: { id: string; model: BookModel };
+  private switching = false;
+  private previewMaps: THREE.Texture[] = [];
+  private notebook?: AcademicNotebook;
+  private cards?: DeskCards;
+  private unsubscribe?: () => void;
+  private overview: Camera | null = null;
   private single = false;
   private focusRight: boolean;
   private focusX = 0;
@@ -180,9 +150,9 @@ export class BookScene {
     const region = this.store.zoomRegion(h.page, h.x, h.y);
     const w = this.host.clientWidth, height = this.host.clientHeight;
     const available = Math.max(height * .5, height - this.insets.top - this.insets.bottom);
-    const fit = Math.max((this.PH + .17) * height / available, (this.single ? 1.1 : 2.36) * height / w);
+    const fit = Math.max((this.model.PH + .17) * height / available, (this.single ? 1.1 : 2.36) * height / w);
     const byWidth = fit * w / height / (region.width + .07);
-    const byHeight = region.height ? fit * available / height / ((region.height + .06) * this.PH) : 3.5;
+    const byHeight = region.height ? fit * available / height / ((region.height + .06) * this.model.PH) : 3.5;
     this.zoomTarget = clamp(Math.min(byWidth, byHeight), 1.2, 4);
     const center = this.pagePoint(h.page, region.x, region.y);
     this.panTarget.set(center.x - this.focusX, center.y);
@@ -193,7 +163,6 @@ export class BookScene {
   private color = "#f7d648";
   private width = 0.004;
   private observer: ResizeObserver;
-  private disposables: { dispose: () => void }[] = [];
 
   constructor(
     private host: HTMLElement,
@@ -204,104 +173,29 @@ export class BookScene {
     startPage: number,
     artwork?: HTMLCanvasElement | null,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    const el = this.renderer.domElement;
-    el.style.cssText = "display:block;width:100%;height:100%;touch-action:none;outline:none";
+    const surface = document.createElement("div");
+    surface.className = "absolute inset-0";
+    host.append(surface);
+    this.host = surface;
+    this.model = new BookModel(store.aspect, settings, info, artwork);
+    this.world = new DeskWorld(surface, store.aspect, this.model.contact);
+    const el = this.world.renderer.domElement;
     this.targetLine.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none";
     this.targetLine.setAttribute("aria-hidden", "true");
     this.linePath.setAttribute("fill", "none");
     this.linePath.setAttribute("stroke-linecap", "round");
     this.targetLine.appendChild(this.linePath);
-    host.append(el, this.targetLine);
-    this.scene.add(this.marker.group);
-    store.maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    surface.append(this.targetLine);
+    this.world.scene.add(this.marker.group);
+    store.maxAnisotropy = this.world.renderer.capabilities.getMaxAnisotropy();
 
-    this.PH = store.aspect;
     this.spread = this.spreadOf(startPage);
     this.shownLeft = this.spread * 2;
     this.shownRight = this.spread * 2 + 1;
     this.focusRight = startPage % 2 === 1;
 
-    const PH = this.PH;
-    const paper = PAPERS[settings.paper];
-    this.edgeTex = canvasTexture(pageEdges(paper.dark ? "#4a453d" : paper.paper, false, LEAVES_PER_TILE));
-    this.edgeTex.userData.paper = settings.paper;
-    this.edgeTex.wrapS = this.edgeTex.wrapT = THREE.RepeatWrapping;
-
-    this.fibres = fibreMap(PH);
-    this.leftPage = new THREE.Mesh(grid(NX, NY), paperMaterial(this.fibres, THREE.FrontSide, undefined, this.leftFold));
-    this.rightPage = new THREE.Mesh(grid(NX, NY), paperMaterial(this.fibres, THREE.FrontSide, undefined, this.rightFold));
-    this.leftPage.receiveShadow = this.rightPage.receiveShadow = true;
-
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(
-        grid(i % 3 === 2 ? NY : NX, EDGE_LAYERS),
-        new THREE.MeshStandardMaterial({
-          map: this.edgeTex, roughness: 0.95, side: THREE.DoubleSide,
-          emissiveMap: this.edgeTex, emissive: "#524d43", vertexColors: true,
-        }),
-      );
-      const count = m.geometry.getAttribute("position").count;
-      m.geometry.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
-      m.receiveShadow = true;
-      this.walls.push(m);
-    }
-
-    // переплёт
-    const clothCanvas = makeCanvas(512, 720);
-    cloth(clothCanvas.getContext("2d")!, 512, 720, info.color, 5);
-    const clothMap = canvasTexture(clothCanvas);
-    const clothMat = new THREE.MeshStandardMaterial({ map: clothMap, bumpMap: clothMap, bumpScale: 0.48, roughness: 0.8 });
-    const face = artwork ? jacket(artwork, info.color) : giltCover(info.title, info.author, info.color) ?? frontCover(info.title, info.author, info.color);
-    const artMat = coverMaterial(canvasTexture(face));
-    const M = 0.064;
-    const boardGeo = new RoundedBoxGeometry(1 + M, PH + M * 1.55, 0.034, 3, 0.008);
-    const rightBoard = new THREE.Mesh(boardGeo, clothMat);
-    rightBoard.position.set((1 + M) / 2, 0, -0.018);
-    const leftBoard = new THREE.Mesh(boardGeo, [clothMat, clothMat, clothMat, clothMat, clothMat, artMat]);
-    leftBoard.position.set(-(1 + M) / 2, 0, -0.018);
-    for (const b of [rightBoard, leftBoard]) b.castShadow = b.receiveShadow = true;
-    const lining = boardLining(1 + M - 0.016, PH + M, info.color);
-    lining.position.z = -0.0005;
-    const leftLining = lining.clone();
-    lining.position.x = rightBoard.position.x;
-    leftLining.position.x = leftBoard.position.x;
-    this.spine = new THREE.Mesh(new RoundedBoxGeometry(0.035, PH + M * 1.55, 1, 3, 0.012), clothMat);
-    this.spine.castShadow = this.spine.receiveShadow = true;
-
-    this.ribbon = silkRibbon(PH);
-    this.contact = contactShadow(2 * (1 + M), PH + M * 1.55);
-    this.book.add(headbands(PH));
-
-    this.leftInner.add(leftBoard, leftLining, this.leftPage, this.walls[0], this.walls[1], this.walls[2]);
-    this.leftGroup.add(this.leftInner);
-    this.book.add(this.leftGroup, rightBoard, lining, this.rightPage, this.walls[3], this.walls[4], this.walls[5], this.spine, this.ribbon);
-    this.scene.add(this.book);
-
-    const desk = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), this.desk.material);
-    desk.position.z = -0.04;
-    desk.receiveShadow = true;
-    // Неподвижная плоскость стола за нижней кромкой при максимальном наклоне книги.
-    const table = new THREE.Group();
-    table.position.z = -(PH / 2 + 0.14) * Math.sin(THREE.MathUtils.degToRad(38));
-    table.add(desk, this.pen, this.candle.group, this.contact);
-    this.scene.add(table);
-
-    this.lamp.castShadow = true;
-    this.lamp.decay = 0;
-    this.lamp.penumbra = 0.83;
-    this.lamp.shadow.mapSize.set(1536, 1536);
-    this.lamp.shadow.bias = -0.0004;
-    this.lamp.shadow.normalBias = 0.003;
-    this.lamp.shadow.radius = 8;
-    this.lamp.shadow.intensity = 0.68;
-    this.lamp.shadow.camera.near = 0.3;
-    this.lamp.shadow.camera.far = 12;
-    this.scene.add(this.ambient, this.lamp, this.lamp.target);
+    this.active.add(this.model.book);
+    this.world.scene.add(this.active);
 
     this.applySettings(settings);
     this.showPages();
@@ -317,7 +211,7 @@ export class BookScene {
     el.addEventListener("pointercancel", this.up);
     el.addEventListener("wheel", this.wheel, { passive: false });
     this.observer = new ResizeObserver(() => this.resize());
-    this.observer.observe(host);
+    this.observer.observe(surface);
     this.resize(true);
     this.loop();
   }
@@ -347,33 +241,50 @@ export class BookScene {
   }
 
   applySettings(s: Settings) {
-    this.renderer.shadowMap.needsUpdate = true;
+    this.world.renderer.shadowMap.needsUpdate = true;
     if (s.reducedMotion && !this.settings.reducedMotion) this.finishAll();
     if (this.preview && this.settings.paper !== s.paper) this.cancelPreview();
     this.settings = s;
+    this.model.dressBinding(s.deskSkin==="morning");
     if (setPageCurl(s.pageCurl)) this.curlChanged = true;
     this.store.setPaper(s);
     const paper = PAPERS[s.paper];
-    if (this.edgeTex.userData.paper !== s.paper) {
-      this.edgeTex.image = pageEdges(paper.dark ? "#4a453d" : paper.paper, false, LEAVES_PER_TILE);
-      this.edgeTex.userData.paper = s.paper;
-      this.edgeTex.needsUpdate = true;
+    const background = (s.scanEnabled && s.scanBackground) || paper.paper;
+    this.model.print.paper.set(background).convertLinearToSRGB();
+    this.model.print.adjustments.set(s.textSharpness, s.textContrast);
+    if (this.model.edgeTex.userData.paper !== s.paper) {
+      this.model.edgeTex.image = pageEdges(paper.dark ? "#4a453d" : paper.paper, false, LEAVES_PER_TILE);
+      this.model.edgeTex.userData.paper = s.paper;
+      this.model.edgeTex.needsUpdate = true;
     }
-    this.glow(this.leftPage.material);
-    this.glow(this.rightPage.material);
+    this.stylePage(this.model.leftPage.material);
+    this.stylePage(this.model.rightPage.material);
     for (const sh of this.sheets) {
-      this.glow(sh.front.material);
-      this.glow(sh.back.material);
+      this.stylePage(sh.front.material);
+      this.stylePage(sh.back.material);
+    }
+    if (this.preview) {
+      this.stylePage(this.preview.front.material);
+      this.stylePage(this.preview.back.material);
     }
     const l = LIGHTS[s.light];
-    this.ambient.color.set(l.ambient);
-    this.lamp.color.set(l.key);
-    if (s.warmth) this.lamp.color.lerp(new THREE.Color(s.warmth > 0 ? "#ff8a2a" : "#8fbcff"), Math.abs(s.warmth) * 0.6);
+    this.world.ambient.color.set(l.ambient);
+    this.world.lamp.color.set(l.key);
+    if (s.warmth) this.world.lamp.color.lerp(new THREE.Color(s.warmth > 0 ? "#ff8a2a" : "#8fbcff"), Math.abs(s.warmth) * 0.6);
     const { follow } = lightEffects(s);
-    this.lamp.angle = follow ? 0.59 : l.spot;
-    this.lamp.penumbra = follow ? 1 : 0.83;
-    this.desk.update(s);
-    this.scene.background = new THREE.Color(ROOMS[s.room].bg);
+    this.world.lamp.angle = follow ? 0.59 : l.spot;
+    this.world.lamp.penumbra = follow ? 1 : 0.83;
+    const changed = this.world.desk.morning !== (s.deskSkin === "morning");
+    this.world.configure(s);
+    if (changed && this.objects) {
+      this.objects.layout();
+      // A morning overview is centred on the reading place. Classic books
+      // still live at their original, full-size positions.
+      if(!this.world.desk.morning && this.objects.session.initial.others.length)
+        this.objects.session.showAll();
+      if(this.overview) this.frameDesk(this.entryView(this.objects.session),true);
+    }
+    this.world.scene.background = new THREE.Color(ROOMS[s.room].bg);
   }
 
   setTool(tool: Tool, color: string, width: number) {
@@ -383,7 +294,7 @@ export class BookScene {
     this.color = color;
     this.width = width;
     this.marker.tint(color);
-    this.renderer.domElement.style.cursor = tool === "hand" ? "default" : "crosshair";
+    this.world.renderer.domElement.style.cursor = tool === "hand" ? "default" : "crosshair";
   }
 
   setReading(active: boolean) {
@@ -417,7 +328,7 @@ export class BookScene {
 
   private focusZoom(x: number, y: number) {
     const ndc = this.ray(x, y).clone();
-    const [hit] = this.raycaster.intersectObjects([this.leftPage, this.rightPage], false);
+    const [hit] = this.raycaster.intersectObjects([this.model.leftPage, this.model.rightPage], false);
     this.zoomPivot = hit ? { point: hit.point, ndc } : undefined;
   }
 
@@ -427,25 +338,223 @@ export class BookScene {
     return this.zoomTarget > 1 ? { zoom: this.zoomTarget, x: this.panTarget.x, y: this.panTarget.y } : undefined;
   }
 
+  mount(parent: HTMLElement) {
+    parent.append(this.host);
+  }
+
+  prepareBinding(info: { id: string; title: string; author: string; color: string },
+    store: PageStore, page: number, art?: HTMLCanvasElement | null) {
+    if (this.spare || this.switching) return;
+    const model = new BookModel(store.aspect, this.settings, info, art);
+    model.dressBinding(this.world.desk.morning);
+    this.spare = { id:info.id, model };
+    store.maxAnisotropy = this.world.renderer.capabilities.getMaxAnisotropy();
+    const left = page - page%2;
+    store.texture(left);
+    store.texture(left+1);
+  }
+
+  // Only the physical volume, its document and the reader callbacks change.
+  // The WebGL context, camera, notebook, cards and lighting stay on the desk.
+  replaceBook(id: string, store: PageStore, settings: Settings, events: BookEvents,
+    info: { title: string; author: string; color: string }, page: number, artwork?: HTMLCanvasElement | null) {
+    const desk = this.objects!.session;
+    const cached = this.spare;
+    const next = cached?.id === id && cached.model.PH === store.aspect ? cached.model
+      : new BookModel(store.aspect, settings, info, artwork);
+    if (cached && cached.model !== next) cached.model.dispose();
+    this.model.detach();
+    this.spare = { id: this.bookId!, model: this.model };
+    this.model = next;
+    this.bookId = id;
+    for (const texture of this.previewMaps) texture.dispose();
+    this.previewMaps = [];
+    this.active.add(next.book);
+    this.world.setVolume(store.aspect, next.contact);
+    this.objects!.height = store.aspect;
+    this.events = events;
+    this.store = store;
+    store.maxAnisotropy = this.world.renderer.capabilities.getMaxAnisotropy();
+    const preview = desk.previews.get(id);
+    if (preview?.page === page) store.setSpreadPreview(page,preview.image);
+    this.annotations = [];
+    this.spread = this.spreadOf(page);
+    this.shownLeft = this.spread * 2;
+    this.shownRight = this.shownLeft + 1;
+    this.focusRight = page % 2 === 1;
+    this.focusX = 0;
+    this.opening = -1;
+    this.thudded = true;
+    this.open = this.openTarget = desk.initial.book?.closed ? 0 : 1;
+    this.lastTap = undefined;
+    this.applySettings(settings);
+    this.setTool("hand", "#f7d648", .004);
+    this.objects!.layout();
+    this.frameDesk(this.entryView(desk),true);
+    this.showPages();
+    this.reportSpread(page);
+    this.switching = false;
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  private switchSpread(desk: DeskSession, lastPage?: number) {
+    if (this.switching) return;
+    this.switching = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.finishAll();
+    this.cancelInk();
+    this.gesture = null;
+    this.pointers.clear();
+    this.tabRails.clear();
+    this.marker.group.visible = false;
+    if (lastPage) rememberSpread(desk,this.bookId!,lastPage,this.store);
+    const target = desk.initial.book;
+    if (!target) return;
+    const preview = desk.previews.get(target.id);
+    if (!preview || preview.page !== target.page || !this.overview || this.open < .99) return;
+    // Paint the saved spread in this frame, before opening the full document.
+    this.objects!.layout();
+    this.frameDesk(desk.initial.camera,true);
+    this.updateCamera(0);
+    for (const [side,leaf] of [this.model.leftPage,this.model.rightPage].entries()) {
+      const texture = new THREE.CanvasTexture(preview.image);
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.repeat.x = .5;
+      texture.offset.x = side * .5;
+      this.previewMaps.push(texture);
+      leaf.material.map = texture;
+    }
+    this.world.render(true);
+  }
+
+  attachDesk(desk: DeskSession, id: string) {
+    this.bookId = id;
+    this.world.bind(desk);
+    this.notebook = new AcademicNotebook(desk,this.world);
+    const objects = this.objects = new DeskObjects(desk,this.world,this.active,this.model.PH);
+    const deskView = () => this.overview && !desk.detail
+      ? { x: this.pan.x, y: this.pan.y, zoom: this.zoom } : undefined;
+    desk.deskView = deskView;
+    desk.toggleFan = () => {
+      if (this.overview && !desk.detail && !desk.blocked && this.world.desk.morning && !objects.dragging)
+        objects.toggleFan();
+    };
+    this.cards=new DeskCards(desk,this.world,this.notebook,
+      e=>!!this.hit(e.clientX,e.clientY) || !!objects.hit(this.raycaster),
+      ()=>{
+        if (this.overview) return;
+        this.events.onDesk?.();
+        this.frameDesk(desk.initial.camera,true);
+        this.updateCamera(1);
+        this.world.camera.updateMatrixWorld();
+        this.notebook?.tick(0,true,!!this.settings.reducedMotion);
+      });
+    let last = desk.initial;
+    const update = () => {
+      const state = desk.initial;
+      if (this.onClosed) return;
+      if (state.book?.id !== this.bookId) {
+        this.switchSpread(desk,last.book?.page);
+        last = state;
+        return;
+      }
+      if (this.switching || !state.book) { last = state; return; }
+      if (state.others !== last.others || state.book.x !== last.book?.x || state.book.y !== last.book?.y ||
+          state.morning!==last.morning || state.notebook?.visible!==last.notebook?.visible ||
+          state.cards!==last.cards || state.book.morning!==last.book?.morning)
+        objects.layout();
+      if (this.overview && state.camera !== last.camera) this.frameDesk(state.camera);
+      if (state.book.closed !== last.book?.closed) {
+        this.finishAll();
+        this.openTarget = state.book.closed ? 0 : 1;
+      }
+      last = state;
+    };
+    objects.layout();
+    this.frameDesk(this.entryView(desk),true);
+    if (last.book?.closed) this.open = this.openTarget = 0;
+    else if (desk.switchingBooks || desk.previews.has(id)) this.open = 1;
+    const unsubscribe = desk.subscribe(update);
+    this.unsubscribe = () => {
+      unsubscribe();
+      if (desk.deskView === deskView) {
+        desk.deskView = undefined;
+        desk.toggleFan = undefined;
+      }
+      if (!this.switching && last.book && !last.book.closed) rememberSpread(desk,last.book.id,last.book.page,this.store);
+    };
+  }
+
+  private entryView(desk:DeskSession) {
+    const d=desk.initial;
+    if(!this.world.desk.morning) return d.camera;
+    if (desk.switchingBooks) return d.camera;
+    if(d.others.length || d.cards?.length) return morningHome(d,desk.plan);
+    return d.morning?.origin && d.camera.zoom>=desk.morningArea().all.zoom ? d.camera : morningHome(d);
+  }
+
+  private constrainView(camera:Camera){
+    return this.world.desk.morning && this.objects ? this.objects.session.morningArea().constrain(camera) : camera;
+  }
+
+  // Keep the physical book (including any sheet in flight) mounted while framing it.
+  frameDesk(camera: Camera | null, instant = false) {
+    if(camera && this.world.desk.morning && this.objects){
+      camera=this.constrainView(!this.overview ? this.entryView(this.objects.session) : camera);
+    }
+    const origin = this.active.position;
+    if (!!this.overview !== !!camera) {
+      const sign = camera ? 1 : -1;
+      this.pan.x += sign*origin.x;
+      this.pan.y += sign*origin.y;
+    }
+    this.objects?.show(!!camera);
+    this.overview = camera;
+    this.zoomPivot = undefined;
+    this.zoomTarget = camera?.zoom ?? 1;
+    this.panTarget.set(camera?.x ?? 0, camera?.y ?? 0);
+    if (instant) {
+      this.zoom = this.zoomTarget;
+      this.pan.copy(this.panTarget);
+    }
+  }
+
+  private saveDeskCamera() {
+    if (!this.overview) return;
+    this.overview = this.constrainView({ zoom: this.zoomTarget, x: this.panTarget.x, y: this.panTarget.y });
+    this.panTarget.set(this.overview.x,this.overview.y);
+    this.events.onDeskCamera?.(this.overview);
+  }
+
   restoreViewport(camera: { zoom: number; x: number; y: number }) {
     this.zoomPivot = undefined;
     this.zoom = this.zoomTarget = camera.zoom;
-    this.panTarget.set(clamp(camera.x, -1, 1), clamp(camera.y, -this.PH / 2, this.PH / 2));
+    this.panTarget.set(clamp(camera.x, -1, 1), clamp(camera.y, -this.model.PH / 2, this.model.PH / 2));
     this.pan.copy(this.panTarget);
   }
 
   zoomBy(f: number) {
-    if (this.marking()) return;
+    if (this.marking() || (this.overview && (this.gesture || this.turning))) return;
     this.leaveCorner();
     this.zoomPivot = undefined;
+    if (this.overview) {
+      if (f === 0 && this.objects) return this.objects.session.showAll();
+      if (f === 0) this.frameDesk(overviewOrigin());
+      else this.zoomTarget = clamp(this.zoomTarget * f, this.minDeskZoom(), 1);
+      this.saveDeskCamera();
+      return;
+    }
     this.zoomTarget = f === 0 ? 1 : clamp(this.zoomTarget * f, 1, 4);
     if (this.zoomTarget === 1) this.panTarget.set(0, 0);
   }
 
   close(done: () => void) {
     this.finishAll();
+    this.frameDesk(null);
     this.zoomBy(0);
     this.openTarget = 0;
+    if (!this.open) return done();
     this.onClosed = done;
   }
 
@@ -497,23 +606,17 @@ export class BookScene {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.cancelInk();
+    this.unsubscribe?.();
+    this.objects?.dispose();
+    this.cards?.dispose();
+    this.notebook?.dispose();
     this.targetLine.remove();
     this.observer.disconnect();
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      m.geometry?.dispose();
-      for (const mat of [m.material].flat().filter(Boolean)) {
-        (mat as THREE.MeshStandardMaterial).map?.dispose();
-        mat.dispose();
-      }
-    });
-    this.disposables.forEach((d) => d.dispose());
-    this.fibres.dispose();
-    this.lamp.shadow.dispose();
-    this.edgeTex.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
+    for (const texture of this.previewMaps) texture.dispose();
+    this.spare?.model.dispose();
+    this.model.dispose();
+    this.world.dispose();
+    this.host.remove();
   }
 
   /* ---------- перелистывание ---------- */
@@ -574,7 +677,7 @@ export class BookScene {
     for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
     const mat = (page: number, side: THREE.Side) => {
       const verso = this.store.texture(side === THREE.FrontSide ? backPage : frontPage);
-      const material = paperMaterial(this.fibres, side, verso);
+      const material = paperMaterial(this.model.fibres, this.model.print, side, verso);
       material.map = this.store.texture(page);
       return material;
     };
@@ -603,10 +706,10 @@ export class BookScene {
       duration: (0.93 + Math.random() * 0.065) / this.settings.flipSpeed,
       vel: 0,
     };
-    this.glow(front.material);
-    this.glow(back.material);
+    this.stylePage(front.material);
+    this.stylePage(back.material);
     this.shapeSheet(sheet);
-    this.book.add(front, back);
+    this.model.book.add(front, back);
     if (!preview) this.sheets.push(sheet);
     return sheet;
   }
@@ -626,11 +729,11 @@ export class BookScene {
     const curvature = 13.4 * peel;
     const across = 0.6 * sh.grip;
     const along = Math.sqrt(1 - across * across);
-    const fold = sh.dir > 0 ? this.rightFold : this.leftFold;
+    const fold = sh.dir > 0 ? this.model.rightFold : this.model.leftFold;
     fold.y = sh.grip > 0 ? 1 : 0;
-    fold.z = this.PH * Math.abs(sh.grip);
+    fold.z = this.model.PH * Math.abs(sh.grip);
     fold.w = peel * (1 - THREE.MathUtils.smoothstep(progress, 0, 0.11));
-    const freeSpan = Math.min(0.26, this.PH * 0.29);
+    const freeSpan = Math.min(0.26, this.model.PH * 0.29);
     for (let j = 0; j <= NY; j++) {
       const v = j / NY - 0.5;
       const lead = v * sh.grip;
@@ -654,13 +757,13 @@ export class BookScene {
           x += Math.cos(theta) / NX;
           z += Math.sin(theta) / NX;
         }
-        let y = v * this.PH + s * s * twist + pageBow(s, this.opening, th);
+        let y = v * this.model.PH + s * s * twist + pageBow(s, this.opening, th);
         // При разной толщине блоков опираемся на тот, над которым находится точка.
         const support = sh.dir * x >= 0 ? this.thR : this.thL;
         const base = pageHeight(Math.abs(x), support, v, this.opening);
         const rise = Math.min(1, z * 12);
         let height = Math.max(base, THREE.MathUtils.lerp(base, pageHeight(s, th, v, this.opening), rise) + z) + lift;
-        const arc = freeSpan - along * (1 - s) - this.PH * (0.5 * Math.abs(across) - v * across);
+        const arc = freeSpan - along * (1 - s) - this.model.PH * (0.5 * Math.abs(across) - v * across);
         let inset = 0;
         if (arc > 0 && curvature > 0.001) {
           const angle = arc * curvature;
@@ -689,7 +792,7 @@ export class BookScene {
     this.preview = null;
     this.liftTarget = this.liftVelocity = 0;
     this.showPages();
-    this.renderer.shadowMap.needsUpdate = true;
+    this.world.renderer.shadowMap.needsUpdate = true;
   }
 
   private previewCorner(hit: Hit | null) {
@@ -708,7 +811,7 @@ export class BookScene {
       this.liftVelocity = 0;
       this.showPages();
     }
-    const corner = 1 - THREE.MathUtils.smoothstep(Math.min(hit.y, 1 - hit.y) * this.PH, 0, 0.33);
+    const corner = 1 - THREE.MathUtils.smoothstep(Math.min(hit.y, 1 - hit.y) * this.model.PH, 0, 0.33);
     this.gripTarget = (1 - 2 * hit.y) ** 3;
     if (this.preview.cornerLift === 0) this.preview.grip = this.gripTarget;
     this.liftTarget = (0.13 + 0.59 * corner) * (1 - THREE.MathUtils.smoothstep(distance, 0.01, TURN_EDGE));
@@ -730,13 +833,13 @@ export class BookScene {
       this.liftVelocity += (360 * (this.liftTarget - sh.cornerLift) - 31 * this.liftVelocity) * step;
       sh.cornerLift = clamp(sh.cornerLift + this.liftVelocity * step, 0, 1);
     }
-    this.renderer.shadowMap.needsUpdate = true;
+    this.world.renderer.shadowMap.needsUpdate = true;
     return true;
   }
 
   private removeSheet(sh: Sheet) {
-    (sh.dir > 0 ? this.rightFold : this.leftFold).w = 0;
-    this.book.remove(sh.front, sh.back);
+    (sh.dir > 0 ? this.model.rightFold : this.model.leftFold).w = 0;
+    this.model.book.remove(sh.front, sh.back);
     sh.front.geometry.dispose();
     sh.back.geometry.dispose();
     sh.front.material.dispose();
@@ -800,13 +903,13 @@ export class BookScene {
   /* ---------- геометрия стопок ---------- */
 
   private rebuildStacks(left: number, right: number) {
-    const PH = this.PH;
+    const PH = this.model.PH;
     const open = this.opening;
     const seam = gutterX(this.thL, this.thR, open);
     for (const side of [-1, 1]) {
       const th = side < 0 ? this.thL : this.thR;
       const leaves = side < 0 ? left : right;
-      const page = side < 0 ? this.leftPage : this.rightPage;
+      const page = side < 0 ? this.model.leftPage : this.model.rightPage;
       const pos = page.geometry.getAttribute("position") as THREE.BufferAttribute;
       for (let j = 0; j <= NY; j++) {
         const v = j / NY - 0.5;
@@ -821,9 +924,10 @@ export class BookScene {
       page.geometry.computeBoundingSphere();
 
       const offset = side < 0 ? 0 : 3;
+      const edgeLines = this.world.desk.morning ? Math.max(Math.ceil(leaves*.46), Math.round(th * 535)) : leaves;
       for (let edge = 0; edge < 3; edge++) {
-        const wall = this.walls[offset + edge];
-        wall.visible = leaves > 0;
+        const wall = this.model.walls[offset + edge];
+        wall.visible = edgeLines > 0;
         if (!wall.visible) continue;
         const p = wall.geometry.getAttribute("position") as THREE.BufferAttribute;
         const uv = wall.geometry.getAttribute("uv") as THREE.BufferAttribute;
@@ -833,10 +937,10 @@ export class BookScene {
           const depth = layer / EDGE_LAYERS;
           // Листы собраны в тетради, с небольшим уступом между ними.
           const ridge = 0.0012 * Math.sin(layer * 4.3 + side) + 0.0007 * Math.sin(layer * 1.2);
-          const step = leaves >= EDGE_LAYERS && layer % 6 === 0 ? -0.0018 : 0;
+          const step = edgeLines >= EDGE_LAYERS && layer % 6 === 0 ? -0.0018 : 0;
           const light = (0.55 + depth * 0.6) * (step ? 0.72 : 1.08);
           const fan = open * (1 - depth);
-          const ripple = Math.sin(Math.PI * depth) * th * Math.min(1, (leaves - 1) / EDGE_LAYERS);
+          const ripple = Math.sin(Math.PI * depth) * th * Math.min(1, (edgeLines - 1) / EDGE_LAYERS);
           for (let i = 0; i <= segments; i++) {
             const along = i / segments;
             const s = edge === 2 ? 1 : along;
@@ -846,14 +950,16 @@ export class BookScene {
             const z = pageHeight(s, th, v, open) * depth
               + ripple * 0.009 * Math.sin(9 * v + 7 * s + layer * 0.8);
             const tone = light * (0.48 + 0.52 * outside);
-            tint.setXYZ(idx, tone, tone, tone);
+            if (this.world.desk.morning) tint.setXYZ(idx, tone*1.49, tone*1.03, tone*.71);
+            else tint.setXYZ(idx, tone, tone, tone);
             // Нижние листы расходятся веером к краю крышки, верхний совпадает со страницей.
             const top = seam + side * pageSpan(s, th, open);
-            const spread = side * s * fan * th * 0.72;
+            const spread = side*s*fan*(this.world.desk.morning ? Math.min(.084,.033+th*.46) : th*.72);
             const rough = ripple * 7 * (ridge + step);
-            const y = v * (PH + outside * (fan * th * 0.28 + rough)) + pageBow(s, open, th) * depth;
+            const extra=this.world.desk.morning ? .029 : 0;
+            const y = v * (PH + outside * (fan * (th * .28+extra) + rough)) + pageBow(s, open, th) * depth;
             p.setXYZ(idx, top + spread + side * s * rough, y, z);
-            uv.setXY(idx, along, depth * leaves / LEAVES_PER_TILE);
+            uv.setXY(idx, along, depth * edgeLines / LEAVES_PER_TILE);
           }
         }
         p.needsUpdate = uv.needsUpdate = tint.needsUpdate = true;
@@ -861,18 +967,13 @@ export class BookScene {
         wall.geometry.computeBoundingSphere();
       }
     }
-    this.renderer.shadowMap.needsUpdate = true;
+    this.world.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Тёмная бумага слегка светится, чтобы текст читался при любом освещении. */
-  private glow(m: THREE.MeshStandardMaterial) {
-    const dark = PAPERS[this.settings.paper].dark;
-    const map = dark ? m.map : null;
-    if (m.emissiveMap !== map) {
-      if (!m.emissiveMap !== !map) m.needsUpdate = true;
-      m.emissiveMap = map;
-    }
-    m.emissive.setScalar(dark ? 0.3 : 0);
+  private stylePage(m: THREE.MeshStandardMaterial) {
+    const { r, g, b } = this.model.print.paper;
+    paperWash(m, this.settings.deskSkin === "morning" && r*.299 + g*.587 + b*.114 >= .5);
   }
 
   private showPages() {
@@ -883,7 +984,6 @@ export class BookScene {
         m.map = t;
         if (fresh) m.needsUpdate = true;
       }
-      this.glow(m);
     };
     const left = this.shownLeft - (this.preview?.dir === -1 ? 2 : 0);
     const right = this.shownRight + (this.preview?.dir === 1 ? 2 : 0);
@@ -891,8 +991,8 @@ export class BookScene {
     if (this.preview) visible.push(this.preview.frontPage, this.preview.backPage);
     for (const s of this.sheets) visible.push(s.frontPage, s.backPage);
     this.store.want(visible);
-    set(this.leftPage.material, left);
-    set(this.rightPage.material, right);
+    set(this.model.leftPage.material, left);
+    set(this.model.rightPage.material, right);
   }
 
   // Project both ends of the paper edge so the buttons follow the book's tilt.
@@ -900,7 +1000,7 @@ export class BookScene {
     if (!this.tabRails.size) return;
     const width = this.host.clientWidth, height = this.host.clientHeight;
     for (const [side, rail] of this.tabRails) {
-      if (rail.hidden !== (this.open < .98)) rail.hidden = this.open < .98;
+      rail.hidden = this.open < .98 || !!this.objects?.fan;
       if (rail.hidden) continue;
       const page = side < 0 ? this.shownLeft : this.shownRight;
       const edge = side < 0 ? 0 : 1;
@@ -924,9 +1024,10 @@ export class BookScene {
     const h = this.host.clientHeight || 1;
     this.cancelInk();
     this.zoomPivot = undefined;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    const size = this.world.renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) this.world.renderer.setSize(w, h, false);
+    this.world.camera.aspect = w / h;
+    this.world.camera.updateProjectionMatrix();
     const single = w / h < 0.9;
     if (initial || this.single !== single) {
       this.cancelPreview();
@@ -945,7 +1046,8 @@ export class BookScene {
     // открытие обложки
     if (this.open !== this.openTarget) {
       const d = this.openTarget - this.open;
-      this.open += this.settings.reducedMotion ? d : Math.sign(d) * Math.min(Math.abs(d), dt / (this.openTarget ? 1.5 : 0.8));
+      const duration=this.openTarget ? 1.5 : .8;
+      this.open += this.settings.reducedMotion ? d : Math.sign(d)*Math.min(Math.abs(d),dt/duration);
       if (!this.thudded && this.openTarget === 1 && this.open > 0.85) {
         playThud();
         this.thudded = true;
@@ -957,15 +1059,22 @@ export class BookScene {
       }
     }
     const o = this.openTarget ? THREE.MathUtils.smoothstep(this.open, 0, 1) : ease(this.open);
-    this.book.position.x = -0.5 * (1 - o);
-    this.contact.scale.x = 0.5 + o * 0.5;
-    this.contact.position.x = (1 - o) * 0.02;
-    this.book.rotation.z = (1 - o) * -0.08;
+    this.model.book.position.x = -0.5 * (1 - o);
+    this.model.contact.scale.x = 0.5 + o * 0.5;
+    this.model.contact.position.x = this.active.position.x + (1 - o) * 0.02;
+    this.model.contact.position.y = this.active.position.y;
+    this.model.book.rotation.z = (1 - o) * -0.08 + (this.world.desk.morning && this.overview ? .028*o : 0);
 
-    if (this.sheets.length) this.renderer.shadowMap.needsUpdate = true;
+    if (this.sheets.length) this.world.renderer.shadowMap.needsUpdate = true;
     const previewChanged = this.updatePreview(dt);
     this.updateSheets(dt);
-    const { left, right, thL, thR } = pageStacks(this.store.count, this.spread, this.sheets, this.preview?.dir);
+    const stacks = pageStacks(this.store.count, this.spread, this.sheets, this.preview?.dir);
+    const {left,right}=stacks;
+    // The bound edition has a built-up backing beneath thin sections.
+    // The backing stays beneath the endpapers while the last leaf turns.
+    const backing = this.world.desk.morning ? Math.max(0, .075 - .00046*this.store.count) : 0;
+    const thL = stacks.thL + backing;
+    const thR = stacks.thR + backing;
     if (o !== this.opening || thL !== this.thL || thR !== this.thR || this.curlChanged) {
       this.curlChanged = false;
       this.opening = o;
@@ -974,26 +1083,38 @@ export class BookScene {
       // Поворачиваем крышку вокруг общего сгиба. При закрытии листы выпрямляются.
       const { x, front, back } = hinge(this.thL, this.thR, o);
       const angle = Math.PI * (1 - o);
-      this.leftGroup.position.set(x, 0, back);
-      this.leftInner.position.set(-x, 0, -front);
-      this.leftGroup.rotation.y = angle;
+      this.model.leftGroup.position.set(x, 0, back);
+      this.model.leftInner.position.set(-x, 0, -front);
+      this.model.leftGroup.rotation.y = angle;
       const dx = x * (1 - Math.cos(angle)) - (front + 0.018) * Math.sin(angle);
       const dz = back + 0.018 + x * Math.sin(angle) - (front + 0.018) * Math.cos(angle);
-      this.spine.position.set(dx / 2 - 0.01, 0, dz / 2 - 0.018);
-      this.spine.rotation.y = Math.atan2(dx, dz);
-      this.spine.scale.z = Math.hypot(dx, dz) + 0.032;
-      this.ribbon.position.x = x;
+      this.model.spine.position.set(dx / 2 - 0.01, 0, dz / 2 - 0.018);
+      this.model.spine.rotation.y = Math.atan2(dx, dz);
+      this.model.spine.scale.z = Math.hypot(dx, dz) + 0.032;
+      this.model.ribbon.position.x = x;
       this.rebuildStacks(left, right);
     }
 
     if (this.preview && previewChanged) this.shapeSheet(this.preview);
     for (const sheet of this.sheets) this.shapeSheet(sheet);
     if (!this.marking()) this.updateCamera(dt);
-    this.updateLight(dt);
+    const session=this.objects?.session;
+    const detail=this.overview ? session?.detail : undefined;
+    if (!detail) this.updateLight(dt);
+    this.world.frameNotebook(detail,session?.initial.notebook?.x,session?.initial.notebook?.y);
+    if (this.active.visible===!!detail) {
+      this.active.visible=this.model.contact.visible=!detail;
+      this.objects?.show(!!this.overview && !detail);
+    }
     this.store.flush();
-    this.updateMarker(dt);
-    this.renderer.render(this.scene, this.camera);
-    this.positionTabs();
+    if (detail) this.marker.group.visible=false;
+    else this.updateMarker(dt);
+    this.notebook?.tick(dt,!!this.overview,!!this.settings.reducedMotion);
+    this.cards?.tick(!!this.overview && !detail);
+    if(this.overview && !detail) this.objects?.tickFan(dt,!!this.settings.reducedMotion);
+    this.world.render(!!this.overview);
+    if (this.overview && !detail) this.objects?.visiblePages(this.time);
+    if (!detail) this.positionTabs();
   };
 
   private updateCamera(dt: number) {
@@ -1001,49 +1122,63 @@ export class BookScene {
     const single = this.single;
     this.zoom += (this.zoomTarget - this.zoom) * k;
     this.pan.lerp(this.panTarget, k);
-    const fx = single ? (this.focusRight ? 0.49 : -0.49) + gutterX(this.thL, this.thR, this.opening) : 0;
+    const fx = single && !this.overview ? (this.focusRight ? 0.49 : -0.49) + gutterX(this.thL, this.thR, this.opening) : 0;
     this.focusX += (fx - this.focusX) * (this.settings.reducedMotion ? 1 : Math.min(1, dt * 4.5));
-    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const tan = Math.tan(THREE.MathUtils.degToRad(this.world.camera.fov / 2));
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
     this.insetNow.top += (this.insets.top - this.insetNow.top) * k;
     this.insetNow.bottom += (this.insets.bottom - this.insetNow.bottom) * k;
     const usable = Math.max(0.5, (h - this.insetNow.top - this.insetNow.bottom) / h);
     // смещаем кадр, чтобы центр книги оказался в свободной области
-    this.camera.setViewOffset(w, h, 0, (this.insetNow.bottom - this.insetNow.top) / 2, w, h);
-    const fitH = (this.PH + 0.17) / 2 / tan / usable;
-    const fitW = (single ? 1.1 : 2.36) / 2 / (tan * this.camera.aspect);
-    const d = (Math.max(fitH, fitW) / this.zoom) * (1 + (1 - this.opening) * 0.12);
+    // Keep depth precision between the endpaper and its lining at desk scale.
+    this.world.camera.near = this.overview ? Math.max(.05, 1 / this.zoom - .95) : .05;
+    const composed = this.overview && this.world.desk.morning;
+    this.world.camera.setViewOffset(w,h,0,composed ? 0 : (this.insetNow.bottom-this.insetNow.top)/2,w,h);
+    const fitH = (this.model.PH + 0.17) / 2 / tan / usable;
+    const fitW = (single && !this.overview ? 1.1 : 2.36) / 2 / (tan * this.world.camera.aspect);
+    const morning = this.world.desk.morning;
+    // Fit the physical spread and diary together, independently of toolbar
+    // height, page count and the aspect ratio of the source document.
+    const span=Math.max(3.98*h/w,1.99,this.objects ? 0 : this.model.PH*1.38);
+    const d = composed ? span*.78/(2*tan*this.zoom)
+      : Math.max(fitH, fitW) / this.zoom * (1 + (1 - this.opening) * 0.12);
     // Указатель управляет лампой. Только ползунок наклона поворачивает книгу.
     const tilt = THREE.MathUtils.degToRad(clamp(this.settings.tilt, 0, 38));
-    this.book.rotation.x = -tilt;
-    this.contact.scale.y = Math.cos(tilt);
-    this.book.updateMatrixWorld();
-    const tx = this.focusX + this.pan.x;
-    const ty = this.pan.y - 0.017 / this.zoom;
-    this.camera.position.set(tx, ty, d + 0.05);
+    // Tilt the shared lens, not just one book above a horizontal tabletop.
+    const lens = morning ? Math.min(.78,tilt * (this.overview ? 1.84 : 1)) : 0;
+    this.model.book.rotation.x = morning ? 0 : -tilt;
+    this.model.contact.scale.y = Math.cos(this.model.book.rotation.x);
+    this.model.book.updateMatrixWorld();
+    const origin = this.active.position;
+    const tx = this.focusX + this.pan.x + (this.overview ? 0 : origin.x);
+    const ty = this.pan.y - 0.017 / this.zoom + (this.overview ? 0 : origin.y);
+    this.world.camera.rotation.x=lens;
+    this.world.camera.position.set(tx, ty-d*Math.sin(lens), d*Math.cos(lens)+.05);
+    this.world.desk.overview(this.overview ? this.zoom : 1,tx,ty);
     // При масштабировании удерживаем точку на самой бумаге под курсором
     // или между пальцами.
     const pivot = this.zoomPivot;
     if (pivot && this.zoomTarget > 1) {
-      this.camera.updateMatrixWorld();
-      this.raycaster.setFromCamera(pivot.ndc, this.camera);
+      this.world.camera.updateMatrixWorld();
+      this.raycaster.setFromCamera(pivot.ndc, this.world.camera);
       const ray = this.raycaster.ray;
       const p = ray.at((pivot.point.z - ray.origin.z) / ray.direction.z, new THREE.Vector3());
       this.panTarget.set(
         clamp(this.pan.x + pivot.point.x - p.x, -1, 1),
-        clamp(this.pan.y + pivot.point.y - p.y, -this.PH / 2, this.PH / 2),
+        clamp(this.pan.y + pivot.point.y - p.y, -this.model.PH / 2, this.model.PH / 2),
       );
-      this.camera.position.x += this.panTarget.x - this.pan.x;
-      this.camera.position.y += this.panTarget.y - this.pan.y;
+      this.world.camera.position.x += this.panTarget.x - this.pan.x;
+      this.world.camera.position.y += this.panTarget.y - this.pan.y;
       this.pan.copy(this.panTarget);
       if (Math.abs(this.zoom - this.zoomTarget) < 0.0001 && this.gesture?.kind !== "pinch")
         this.zoomPivot = undefined;
     }
-    const roomAtSide = !single && this.settings.room !== "dark" && this.camera.aspect > 1.22;
-    this.candle.group.visible = roomAtSide && this.settings.light === "candle";
-    this.pen.visible = roomAtSide && !this.candle.group.visible;
-    this.pen.position.x = this.settings.light === "fire" ? -1.39 : 1.39;
+    const roomAtSide = !(this.overview && (this.objects?.session.initial.others.length || this.notebook?.visible)) && !single && this.settings.room !== "dark" && this.world.camera.aspect > 1.22;
+    this.world.candle.group.visible = !morning && roomAtSide && this.settings.light === "candle";
+    this.world.pen.visible = !morning && roomAtSide && !this.world.candle.group.visible;
+    this.world.pen.position.x = origin.x + (this.settings.light === "fire" ? -1.39 : 1.39);
+    this.world.pen.position.y = origin.y;
   }
 
   private updateLight(dt: number) {
@@ -1054,19 +1189,26 @@ export class BookScene {
       ? 1 + flicker * (Math.sin(t * 11) * 0.035 + Math.sin(t * 23.7) * 0.025 + Math.sin(t * 5.3) * 0.04)
       : 1;
     const target = new THREE.Vector3(l.pos[0], l.pos[1], l.pos[2]);
-    const aim = follow ? this.pointer : new THREE.Vector3();
+    const origin = this.overview && this.notebook?.visible && !follow ? this.pan : this.active.position;
+    const aim = follow ? this.pointer.clone() : new THREE.Vector3();
+    target.x += origin.x;
+    target.y += origin.y;
+    aim.x += origin.x;
+    aim.y += origin.y;
     if (follow) target.set(aim.x - 0.24, aim.y + 0.32, 1.58);
     if (flicker) target.x += Math.sin(t * 9) * 0.012 * flicker;
-    const axis = this.lamp.target.position;
-    if (this.lamp.position.distanceToSquared(target) > 0.000001 || axis.distanceToSquared(aim) > 0.000001) {
+    const axis = this.world.lamp.target.position;
+    const daylight = this.world.desk.morning && !follow && (this.settings.light==="lamp" || this.settings.light==="day");
+    if (!daylight && (this.world.lamp.position.distanceToSquared(target) > 0.000001 || axis.distanceToSquared(aim) > 0.000001)) {
       const blend = this.settings.reducedMotion || !this.time ? 1 : 1 - Math.exp(-dt * (follow ? 11 : 5));
-      this.lamp.position.lerp(target, blend);
+      this.world.lamp.position.lerp(target, blend);
       axis.lerp(aim, blend);
-      this.renderer.shadowMap.needsUpdate = true;
+      this.world.renderer.shadowMap.needsUpdate = true;
     }
-    if (this.candle.group.visible) this.candle.flicker(t, flick);
-    this.lamp.intensity = l.keyI * this.settings.brightness * flick * (follow ? 0.8 : 1);
-    this.ambient.intensity = l.ambientI * (0.4 + this.settings.brightness * 0.6) * (follow ? 1.25 : 1);
+    if (this.world.candle.group.visible) this.world.candle.flicker(t, flick);
+    this.world.lamp.intensity = l.keyI * this.settings.brightness * flick * (follow ? 0.8 : 1);
+    const fill = this.overview ? 1 + Math.max(0,.65-this.zoom) * .95 : 1;
+    this.world.ambient.intensity = fill * l.ambientI * (0.4 + this.settings.brightness * 0.6) * (follow ? 1.25 : 1);
   }
 
   /* ---------- ввод ---------- */
@@ -1077,14 +1219,14 @@ export class BookScene {
     let visible = false;
     if (this.tool === "highlight" && point && !point.touch && this.open === 1 &&
         !this.sheets.length && this.gesture?.kind !== "pinch") {
-      this.camera.updateMatrixWorld();
+      this.world.camera.updateMatrixWorld();
       const hit = this.hit(point.x, point.y);
       if (this.inBook(hit)) {
         visible = true;
         const surface = this.pagePoint(hit.page, hit.x, hit.y);
         const pressed = this.marking();
         const scale = 1 / Math.sqrt(this.zoom);
-        const lean = (pressed ? 0.17 : 0.03) - surface.x * 0.07;
+        const lean = (pressed ? 0.17 : 0.03) - (surface.x - this.active.position.x) * 0.07;
         const blend = !marker.visible || this.settings.reducedMotion ? 1 : 1 - Math.exp(-dt * 16);
         const dx = (pressed ? 0.48 : 0.38) - marker.rotation.x;
         const dz = -lean - marker.rotation.z;
@@ -1096,46 +1238,46 @@ export class BookScene {
           marker.rotation.x += dx * blend;
           marker.scale.setScalar(scale);
           marker.position.copy(surface);
-          this.renderer.shadowMap.needsUpdate = true;
+          this.world.renderer.shadowMap.needsUpdate = true;
         }
       }
     }
     if (visible !== marker.visible) {
       marker.visible = visible;
-      this.renderer.shadowMap.needsUpdate = true;
+      this.world.renderer.shadowMap.needsUpdate = true;
     }
-    if (this.tool === "highlight") this.renderer.domElement.style.cursor = visible ? "none" : "crosshair";
+    if (this.tool === "highlight") this.world.renderer.domElement.style.cursor = visible ? "none" : "crosshair";
   }
 
   private ray(clientX: number, clientY: number) {
-    const r = this.renderer.domElement.getBoundingClientRect();
+    const r = this.world.renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    this.raycaster.setFromCamera(v, this.camera);
+    this.raycaster.setFromCamera(v, this.world.camera);
     return v;
   }
 
   private hit(clientX: number, clientY: number): Hit | null {
     this.ray(clientX, clientY);
-    const [i] = this.raycaster.intersectObjects([this.leftPage, this.rightPage], false);
+    const [i] = this.raycaster.intersectObjects([this.model.leftPage, this.model.rightPage], false);
     if (!i?.uv) {
       // Разрешаем ухватиться за видимый обрез чуть ниже верхнего листа.
       if (this.tool !== "hand" || this.open < 0.99) return null;
       const point = this.bookPlanePoint(0.04);
       if (!point) return null;
       const x = Math.abs(point.x);
-      if (x < 1 - TURN_EDGE || x > 1.08 || Math.abs(point.y) > this.PH / 2 + 0.08) return null;
+      if (x < 1 - TURN_EDGE || x > 1.08 || Math.abs(point.y) > this.model.PH / 2 + 0.08) return null;
       return {
         page: point.x < 0 ? this.shownLeft : this.shownRight,
         x: clamp(point.x < 0 ? 1 - x : x, 0, 1),
-        y: clamp(0.5 - point.y / this.PH, 0, 1),
+        y: clamp(0.5 - point.y / this.model.PH, 0, 1),
       };
     }
-    const page = i.object === this.leftPage ? this.shownLeft : this.shownRight;
+    const page = i.object === this.model.leftPage ? this.shownLeft : this.shownRight;
     return { page, x: i.uv.x, y: 1 - i.uv.y };
   }
 
   private bookPlanePoint(z: number) {
-    const ray = this.raycaster.ray.clone().applyMatrix4(this.book.matrixWorld.clone().invert());
+    const ray = this.raycaster.ray.clone().applyMatrix4(this.model.book.matrixWorld.clone().invert());
     return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), new THREE.Vector3());
   }
 
@@ -1170,7 +1312,7 @@ export class BookScene {
   // Обратное преобразование: из координат PDF на те же треугольники,
   // по которым raycaster нашёл точку контакта с изогнутой бумагой.
   private pagePoint(page: number, x: number, y: number) {
-    const surface = page === this.shownLeft ? this.leftPage : this.rightPage;
+    const surface = page === this.shownLeft ? this.model.leftPage : this.model.rightPage;
     const pos = surface.geometry.getAttribute("position");
     const u = clamp(x, 0, 1) * NX, v = (1 - clamp(y, 0, 1)) * NY;
     const i = Math.min(NX - 1, Math.floor(u)), j = Math.min(NY - 1, Math.floor(v));
@@ -1184,7 +1326,7 @@ export class BookScene {
   }
 
   private project(page: number, x: number, y: number) {
-    const p = this.pagePoint(page, x, y).project(this.camera);
+    const p = this.pagePoint(page, x, y).project(this.world.camera);
     return new THREE.Vector2((1 + p.x) * this.host.clientWidth / 2, (1 - p.y) * this.host.clientHeight / 2);
   }
 
@@ -1204,7 +1346,7 @@ export class BookScene {
     const h = this.hit(x, y);
     const words = this.inBook(h) ? this.store.cachedWords(h.page) : [];
     const index = h && !this.sheets.length ? this.pickWord(words, h, false) : null;
-    this.renderer.domElement.style.cursor = index === null ? "crosshair" : "text";
+    this.world.renderer.domElement.style.cursor = index === null ? "crosshair" : "text";
     if (!h || index === null) {
       this.targetLine.style.display = "none";
       return;
@@ -1222,12 +1364,12 @@ export class BookScene {
   }
 
   private noteAt(h: Hit) {
-    return this.annotations.find(a => a.page === h.page && a.type === "note" && inkDistance(a, h.x, h.y, this.PH) === 0);
+    return this.annotations.find(a => a.page === h.page && a.type === "note" && inkDistance(a, h.x, h.y, this.model.PH) === 0);
   }
 
   private erase(h: Hit) {
     const tolerance = this.tolerance(h, this.gesture?.touch ? 6 : 2.5)[0];
-    const found = inkAt(this.annotations, h.page, h.x, h.y, this.PH, tolerance);
+    const found = inkAt(this.annotations, h.page, h.x, h.y, this.model.PH, tolerance);
     if (found && !this.gesture?.erased?.has(found.id)) {
       this.gesture?.erased?.add(found.id);
       this.events.onErase(found.id);
@@ -1274,11 +1416,56 @@ export class BookScene {
   }
 
   private down = (e: PointerEvent) => {
-    if (this.open < 0.95 || e.button > 0 || (this.tool !== "hand" && this.sheets.length)) return;
+    if(this.objects?.fan) return this.objects.fan.pointer(e);
+    if (this.overview && (this.pointers.size || this.objects?.dragging || this.objects?.session.blocked)) return;
+    if (this.world.morning?.busy) return;
+    if (this.tool==="hand" && !this.pointers.size && !this.cards?.busy && !this.notebook?.busy &&
+        this.world.morning?.down(e)) {
+      this.cancelPreview();
+      return;
+    }
+    if (this.overview && (this.tool!=="note" || this.cards?.busy) && this.cards?.down(e)) return;
+    if (this.overview && this.notebook?.down(e,this.tool,this.color,this.width)) return;
+    if (this.objects?.session.detail) return;
+    if (this.cards && !this.turning && !e.button && !e.shiftKey && !this.gesture &&
+        (this.tool==="highlight" || this.tool==="hand") && this.open>.95 && this.openTarget) {
+      const h=this.hit(e.clientX,e.clientY);
+      const book=this.objects?.session.initial.book;
+      const meta=book && this.objects?.session.books.get(book.id);
+      if (this.inBook(h) && meta) {
+        const mark=this.annotations.findLast(a=>!a.deletedAt && a.type==="highlight" && a.page===h.page &&
+          inkDistance(a,h.x,h.y,this.model.PH)<.004);
+        const quote=mark && markQuote(mark,this.store.cachedWords(h.page));
+        if (mark && quote && this.cards.down(e,{id:crypto.randomUUID(),bookId:meta.id,sourceHash:meta.sha256??undefined,title:meta.title,
+          author:meta.author??"",quote,page:h.page,rects:mark.data.rects??[],
+          color:/^#[0-9a-f]{6}$/i.test(mark.color)?mark.color:"#f7d648"})) {
+          this.toolPointer=undefined;
+          this.targetLine.style.display="none";
+          this.cancelPreview();
+          return;
+        }
+      }
+    }
+    if (this.overview && !this.turning && this.objects && !this.objects.session.blocked) {
+      if (e.button === 1) {
+        e.preventDefault();
+        this.world.renderer.domElement.setPointerCapture(e.pointerId);
+        this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        this.gesture = {kind:"pan", sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, hit:null};
+        return;
+      }
+      this.ray(e.clientX,e.clientY);
+      if (!e.button && (this.tool === "hand" || this.objects.session.initial.book?.closed)
+          && this.objects.start(e,this.raycaster)) {
+        this.cancelPreview();
+        return;
+      }
+    }
+    if ((this.open < 0.95 && !this.objects?.session.initial.book?.closed) || e.button > 0 || (this.tool !== "hand" && this.sheets.length)) return;
     this.targetLine.style.display = "none";
     this.toolPointer = { x: e.clientX, y: e.clientY, touch: e.pointerType === "touch" };
     this.zoomPivot = undefined;
-    this.renderer.domElement.setPointerCapture(e.pointerId);
+    this.world.renderer.domElement.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.pointers.size > 2) return;
     if (this.pointers.size === 2) {
@@ -1300,7 +1487,7 @@ export class BookScene {
       };
       return;
     }
-    const hit = this.hit(e.clientX, e.clientY);
+    const hit = this.openTarget ? this.hit(e.clientX, e.clientY) : null;
     this.previewCorner(hit);
     this.gesture = { kind: "maybe", sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, hit };
 
@@ -1341,14 +1528,32 @@ export class BookScene {
   };
 
   private move = (e: PointerEvent) => {
+    if(this.objects?.fan) return this.objects.fan.pointer(e);
+    if (this.world.morning?.busy || (this.tool==="hand" && !this.pointers.size && !this.cards?.busy &&
+        !this.notebook?.busy && !this.objects?.dragging && this.world.morning?.group.visible)) {
+      if (this.world.morning?.move(e)) { this.cancelPreview();return; }
+    }
+    if (this.cards && !this.pointers.size && !this.notebook?.busy && !this.objects?.dragging &&
+        (this.cards.busy || (this.overview && this.tool!=="note")) && this.cards.move(e)) {
+      this.toolPointer=undefined;
+      this.targetLine.style.display="none";
+      return;
+    }
     this.toolPointer = { x: e.clientX, y: e.clientY, touch: e.pointerType === "touch" };
     this.ray(e.clientX, e.clientY);
+    if (this.objects?.move(e,this.raycaster)) return;
     if (e.pointerType !== "touch") {
       const ray = this.raycaster.ray;
       ray.at((0.08 - ray.origin.z) / ray.direction.z, this.pointer);
-      this.pointer.x = clamp(this.pointer.x, -1, 1);
-      this.pointer.y = clamp(this.pointer.y, -this.PH / 2, this.PH / 2);
+      const wide = this.overview && this.notebook?.visible;
+      this.pointer.x = clamp(this.pointer.x - this.active.position.x, wide ? -20 : -1, wide ? 20 : 1);
+      this.pointer.y = clamp(this.pointer.y - this.active.position.y, wide ? -20 : -this.model.PH / 2, wide ? 20 : this.model.PH / 2);
     }
+    if (this.overview && !this.pointers.size && this.notebook?.move(e,this.tool)) {
+      this.toolPointer = undefined;
+      return;
+    }
+    if (this.objects?.session.detail) return;
     if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = this.gesture;
     if (!g) {
@@ -1379,7 +1584,7 @@ export class BookScene {
       const h = g.hit;
       // Keep the gesture tied to the original surface, even after crossing its edge.
       if (!h) {
-        if (this.zoomTarget <= 1.05) return;
+        if (!this.overview && this.zoomTarget <= 1.05) return;
         g.kind = "pan";
       } else if (Math.abs(dx) > Math.abs(dy) * 0.6) {
         const dir = dx < 0 ? 1 : -1;
@@ -1421,9 +1626,26 @@ export class BookScene {
       sheet.twist = clamp(-dy / this.host.clientHeight, -0.13, 0.13);
       sheet.lastMove = now;
     } else if (g.kind === "pan") {
-      const scale = (2.3 / this.host.clientWidth) * (this.single ? 0.5 : 1) / this.zoom;
-      this.panTarget.x = clamp(this.panTarget.x - (e.clientX - g.lx) * scale, -1, 1);
-      this.panTarget.y = clamp(this.panTarget.y + (e.clientY - g.ly) * scale, -this.PH / 2, this.PH / 2);
+      const scale = this.overview
+        ? 2 * this.world.camera.position.z * Math.tan(THREE.MathUtils.degToRad(this.world.camera.fov / 2)) / this.host.clientHeight
+        : (2.3 / this.host.clientWidth) * (this.single ? 0.5 : 1) / this.zoom;
+      let x = this.panTarget.x - (e.clientX - g.lx) * scale;
+      let y = this.panTarget.y + (e.clientY - g.ly) * scale;
+      if (this.overview && this.world.desk.morning) {
+        const plane=new THREE.Plane(new THREE.Vector3(0,0,1),.04);
+        const at=(u:number,v:number)=>{
+          this.ray(u,v);
+          return this.raycaster.ray.intersectPlane(plane,new THREE.Vector3());
+        };
+        const before=at(g.lx,g.ly), after=at(e.clientX,e.clientY);
+        if (before && after) {
+          x=this.panTarget.x+before.x-after.x;
+          y=this.panTarget.y+before.y-after.y;
+        }
+      }
+      const view=this.overview ? this.constrainView({x:bound(x),y:bound(y),zoom:this.zoomTarget}) : null;
+      this.panTarget.x = view ? view.x : clamp(x,-1,1);
+      this.panTarget.y = view ? view.y : clamp(y,-this.model.PH/2,this.model.PH/2);
     } else {
       const h = this.hit(e.clientX, e.clientY);
       if (h && g.hit && h.page === g.hit.page) {
@@ -1435,7 +1657,7 @@ export class BookScene {
         }
         if (g.kind === "draw" && g.points) {
           const last = g.points[g.points.length - 1];
-          if (Math.hypot(h.x - last[0], (h.y - last[1]) * this.PH) > 0.00065 && g.points.length < 6000) {
+          if (Math.hypot(h.x - last[0], (h.y - last[1]) * this.model.PH) > 0.00065 && g.points.length < 6000) {
             g.points.push([+h.x.toFixed(5), +h.y.toFixed(5)]);
             this.store.setDraft({ id: "draft", createdAt: "", ...this.draftStroke(h.page, g.points) });
           }
@@ -1454,12 +1676,19 @@ export class BookScene {
 
   private hover(x: number, y: number) {
     const h = this.hit(x, y);
+    const object=this.overview && this.objects?.hit(this.raycaster);
+    if (object) {
+      this.cancelPreview();
+      this.world.renderer.domElement.style.cursor = this.world.desk.morning &&
+        object.id!==this.objects?.session.initial.book?.id ? "pointer" : "grab";
+      return;
+    }
     this.previewCorner(h);
     let cursor = "default";
     if (h && this.noteAt(h)) cursor = "pointer";
     else if (h) cursor = "grab";
-    else if (this.zoomTarget > 1.05) cursor = "move";
-    this.renderer.domElement.style.cursor = cursor;
+    else if (this.overview || this.zoomTarget > 1.05) cursor = "move";
+    this.world.renderer.domElement.style.cursor = cursor;
   }
 
   private releaseSheet() {
@@ -1475,6 +1704,11 @@ export class BookScene {
   }
 
   private up = (e: PointerEvent) => {
+    if(this.objects?.fan) return this.objects.fan.pointer(e);
+    if (this.world.morning?.up(e)) return;
+    if (this.cards?.up(e)) return;
+    if (this.notebook?.up(e)) return;
+    if (this.objects?.end(e)) return;
     if (e.pointerType === "touch" || e.type === "pointercancel") this.toolPointer = undefined;
     if (!this.pointers.has(e.pointerId)) return;
     if ((this.marking() || this.gesture?.kind === "turn") && e.type === "pointerup" && this.gesture &&
@@ -1485,6 +1719,10 @@ export class BookScene {
     const g = this.gesture;
     if (!g) return;
     this.gesture = g.kind === "pinch" && this.pointers.size ? g : null;
+    if (g.kind === "pan" && this.overview) {
+      if (e.type === "pointercancel") this.frameDesk(this.overview);
+      else this.saveDeskCamera();
+    }
     if (g.kind === "turn") {
       this.gesture = g;
       this.releaseSheet();
@@ -1537,6 +1775,10 @@ export class BookScene {
       }
     }
     if (this.tool !== "hand") return;
+    if (this.overview) {
+      if (h) this.events.onRead?.();
+      return;
+    }
     const now = performance.now();
     const last = this.lastTap;
     this.lastTap = h ? { time: now, page: h.page, x: e.clientX, y: e.clientY } : undefined;
@@ -1550,15 +1792,42 @@ export class BookScene {
     this.events.onTapCenter();
   }
 
+  private minDeskZoom() {
+    return this.world.desk.morning && this.objects ? this.objects.session.morningArea().all.zoom : .06;
+  }
+
   private wheel = (e: WheelEvent) => {
+    if(this.objects?.fan) return this.objects.fan.wheel(e);
+    if (this.cards?.busy || this.world.morning?.busy) { e.preventDefault();return; }
+    if (this.objects?.session.detail || this.notebook?.busy || this.notebook?.hit(e)) { e.preventDefault(); return; }
     e.preventDefault();
-    if (this.marking() || this.open < 0.95) return;
+    if (this.marking() || (this.open < 0.95 && !this.objects?.session.initial.book?.closed)) return;
+    if (this.overview) {
+      if (this.gesture || this.turning || this.objects?.dragging || this.objects?.session.blocked || this.tool !== "hand" ||
+        this.hit(e.clientX,e.clientY) || this.objects?.hit(this.raycaster)) return;
+      const p = this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),new THREE.Vector3());
+      const ratio = Math.exp(-e.deltaY * .0015);
+      const next = clamp(this.zoomTarget*ratio,this.minDeskZoom(),1);
+      if (p && Math.abs(e.deltaX)<1) {
+        const factor = 1-this.zoomTarget/next;
+        const centerX=this.panTarget.x;
+        this.panTarget.set(bound(this.panTarget.x+(p.x-centerX)*factor),
+          bound(this.panTarget.y+(p.y-this.panTarget.y)*factor));
+      } else if (e.deltaX) {
+        this.panTarget.x = bound(this.panTarget.x+e.deltaX*.002/this.zoom);
+        this.panTarget.y = bound(this.panTarget.y-e.deltaY*.002/this.zoom);
+        this.saveDeskCamera();
+        return;
+      }
+      this.zoomBy(ratio);
+      return;
+    }
     this.leaveCorner();
     this.zoomPivot = undefined;
     if (this.zoomTarget > 1.05 && !e.ctrlKey && !e.metaKey) {
       const k = 0.0012 / this.zoom;
       this.panTarget.x = clamp(this.panTarget.x + e.deltaX * k, -1, 1);
-      this.panTarget.y = clamp(this.panTarget.y - e.deltaY * k, -this.PH / 2, this.PH / 2);
+      this.panTarget.y = clamp(this.panTarget.y - e.deltaY * k, -this.model.PH / 2, this.model.PH / 2);
       return;
     }
     this.zoomBy(Math.exp(-e.deltaY * (e.ctrlKey || e.metaKey ? 0.01 : 0.0015)));

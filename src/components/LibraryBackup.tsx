@@ -1,23 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { deskStore } from "@/lib/client/deskStore";
+import { hasDeskContent } from "@/lib/client/deskState";
 import { Download, FileLock2, Upload } from "lucide-react";
 import { useLanguage } from "@/lib/client/i18n";
 import { exportLibrary, inspectLibrary } from "@/lib/client/libraryBackup";
 import { StorageProtection } from "./StorageProtection";
 import Modal from "./Modal";
 
-export default function LibraryBackup({ count, refresh, onClose, onLamp, last, onExport }: {
+export default function LibraryBackup({ count, refresh, onClose, onLamp, last, onExport, onRestore }: {
+  onRestore: () => void;
   last: number; onExport: () => void;
   count: number; refresh: () => Promise<void>; onClose: () => void; onLamp: (on: boolean) => void;
 }) {
   const { tr } = useLanguage();
   const [restore, setRestore] = useState(false);
+  const [hasDesks,setHasDesks] = useState(false);
+  useEffect(()=>{
+    if (!count) void deskStore().then(store=>store.read()).then(d=>setHasDesks(hasDeskContent(d))).catch(()=>{});
+  },[count]);
   const [file, setFile] = useState<File>();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof inspectLibrary>>>();
   const [settings, setSettings] = useState(true);
+  const [desks, setDesks] = useState(true);
   const [status, setStatus] = useState("");
   const [percent, setPercent] = useState(0);
   const [error, setError] = useState("");
@@ -37,9 +45,11 @@ export default function LibraryBackup({ count, refresh, onClose, onLamp, last, o
     setPercent(0);
     try {
       if (preview) {
-        const { added, merged, conflicts, imported } = await preview.restore(settings, progress);
+        const { added, merged, conflicts, imported, desksAdded } = await preview.restore(settings, progress, desks);
+        if (!count && !merged && !conflicts && !hasDesks) onRestore();
         if (settings) onLamp(localStorage.getItem("bookworm.shelf.lamp") !== "off");
-        setResult(tr("Новых книг {0} · Совпадений {1} · Добавлено пометок {2} · Конфликтов {3}", added, merged, imported, conflicts));
+        setResult(tr("Новых книг {0} · Совпадений {1} · Добавлено пометок {2} · Конфликтов {3}", added, merged, imported, conflicts)
+          + (preview.withDesk && desks ? " · " + tr("Добавлено столов: {0}", desksAdded) : ""));
         setPreview(undefined);
         await refresh();
       } else if (restore && file) {
@@ -88,8 +98,12 @@ export default function LibraryBackup({ count, refresh, onClose, onLamp, last, o
             <p className="leading-5 text-white/75">{tr("Добавим недостающие книги и пометки. У имеющихся книг сохраним текущие названия, место чтения и правки.")}</p>
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1 accent-[#ebd4a1]" checked={settings} onChange={e => setSettings(e.target.checked)} />
-              {tr("Применить общие настройки и оформление новых книг")}
+              <span>{tr("Применить общие настройки и оформление новых книг")}</span>
             </label>
+            {preview.withDesk && <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-1 accent-[#ebd4a1]" checked={desks} onChange={e => setDesks(e.target.checked)} />
+              <span>{tr("Добавить столы из архива. Отличающиеся версии сохранятся отдельно.")}</span>
+            </label>}
           </> : <>
             {restore ? <label className="block">
               <span className="mb-2 block">{tr("Архив Bookworm")}</span>
@@ -112,9 +126,9 @@ export default function LibraryBackup({ count, refresh, onClose, onLamp, last, o
         {busy && <div role="status"><p className="truncate">{status}</p>
           <progress className="mt-2 h-2 w-full accent-[#d8bc7a]" value={percent} max={100} /></div>}
         {error && <p role="alert" className="text-red-200">{tr(error)}</p>}
-        <button disabled={busy || (!restore && !count)} className="btn-gold flex w-full items-center justify-center gap-2 disabled:opacity-50">
+        <button disabled={busy || (!restore && !count && !hasDesks)} className="btn-gold flex w-full items-center justify-center gap-2 disabled:opacity-50">
           {restore ? <Upload size={16} /> : <Download size={16} />}
-          {preview ? tr("Восстановить библиотеку") : restore ? tr("Проверить архив") : count ? tr("Скачать архив") : tr("Библиотека пуста")}
+          {preview ? tr("Восстановить библиотеку") : restore ? tr("Проверить архив") : count || hasDesks ? tr("Скачать архив") : tr("Библиотека пуста")}
         </button>
       </form>}
   </Modal>;

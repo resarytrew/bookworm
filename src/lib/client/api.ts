@@ -1,3 +1,4 @@
+import { forgetDeskBook } from "./deskStore";
 import { readerRoute } from "./readerRoute";
 import { trailKey } from "./readingTrail";
 import { dismissScan, saveScanNavigation } from "./backgroundScans";
@@ -99,10 +100,17 @@ export const openScanCache = async (id: string, hash: string) =>
 export const listBooks = async () => remoteLibrary() ? (await openDevice()).list() : local.listBooks();
 export async function deleteBook(id: string) {
   dismissScan(id);
+  await forgetDeskBook(id, (await listBooks()).find(b=>b.id===id)?.sha256);
   await (remoteLibrary() ? (await openDevice()).remove(id) : local.deleteBook(id));
   try {
     localStorage.removeItem(trailKey(id));
     sessionStorage.removeItem(trailKey(id));
+    const deskKey = trailKey("desk." + id);
+    for (const store of [localStorage, sessionStorage]) {
+      for (const key of Object.keys(store)) {
+        if (key === deskKey || key.startsWith(deskKey + ".")) store.removeItem(key);
+      }
+    }
   } catch { /* Browser storage is optional. */ }
 }
 
@@ -157,6 +165,11 @@ function update<T>(device: Device, id: string, fn: (data: Snapshot) => Promise<T
   }).finally(() => { if (writes.get(id) === task) writes.delete(id); });
   writes.set(id, task);
   return task;
+}
+
+// Passive desk previews must never trigger a sync or advance the reader.
+export async function localSnapshot(id: string): Promise<Snapshot> {
+  return remoteLibrary() ? (await openDevice()).get(id) : local.getBook(id);
 }
 
 export async function getBook(id: string): Promise<Snapshot> {

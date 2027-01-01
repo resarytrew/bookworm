@@ -32,6 +32,8 @@ export async function openPdf(file: BookSource): Promise<PDFDocumentProxy> {
 }
 
 export interface Word {
+  heading?: boolean;
+  first?: boolean;
   t: string;
   x: number;
   y: number;
@@ -210,21 +212,21 @@ export function paragraphs(words: Word[]) {
 
   const out: { text: string; heading: boolean; spans: { index: number; start: number; end: number }[] }[] = [];
   lines.forEach((l, i) => {
-    if (/^\s*[-–—]?\s*\d{1,4}\s*[-–—]?\s*$/.test(l.text) && (l.y > 0.88 || l.y < 0.08)) return;
+    const word = words[l.from];
+    if (word.first === undefined && /^\s*[-–—]?\s*\d{1,4}\s*[-–—]?\s*$/.test(l.text) && (l.y > 0.88 || l.y < 0.08)) return;
     const prev = lines[i - 1];
-    const heading = l.h > median * 1.12;
+    const heading = word.heading ?? l.h > median * 1.12;
     const last = out[out.length - 1];
-    const fresh =
+    const fresh = !last || (word.first ?? (
       !prev ||
-      !last ||
       last.heading !== heading ||
       l.y - prev.y > Math.max(prev.h, l.h) * 1.9 ||
       l.y < prev.y - prev.h ||
       l.x - left > 0.025 ||
-      prev.right < right - 0.12;
+      prev.right < right - 0.12));
     if (fresh) out.push({ text: "", heading, spans: [] });
     const block = out[out.length - 1];
-    const joined = /\p{L}-$/u.test(block.text) && /^\p{Ll}/u.test(l.text);
+    const joined = word.first === undefined && /\p{L}-$/u.test(block.text) && /^\p{Ll}/u.test(l.text);
     if (joined) {
       block.text = block.text.slice(0, -1);
       block.spans.at(-1)!.end--;
