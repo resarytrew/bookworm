@@ -58,6 +58,12 @@ Every imported book is stored on this device and opens offline. If sync is enabl
 
 Neither format includes cached OCR text. You can run recognition again on the destination device.
 
+## Desks and notebooks
+
+Each named desk saves the arrangement of books, open pages, quote cards and notebook in this browser’s local storage. These stay on the device even when book sync is enabled. A highlight in the original book follows the normal annotation sync rules. The card you make from it belongs to the desk.
+
+Move desks between devices with a full library backup. On the restore screen, select **Import desks from the archive**. This choice is independent of the settings checkbox. If two versions differ, Bookworm keeps them separately. A single book’s JSON export does not include the desk.
+
 ## Full library backup
 
 The backup dialog shows estimated browser storage usage and remaining quota for the site. **Request persistent storage** asks the browser to protect local data from automatic removal under storage pressure. Browsers can decline. Clearing site data manually still deletes local content, including offline copies and pending edits.

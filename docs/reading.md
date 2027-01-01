@@ -2,7 +2,7 @@
 
 [Bookworm](../README.md) · [Open the reader](https://resarytrew.github.io/bookworm/) · [Storage and backups](storage.md)
 
-[Formats](#supported-formats) · [Sources](#sources-and-collections) · [Shortcuts](#keyboard-shortcuts) · [Scans and OCR](#reading-scans) · [Navigation](#book-map) · [Focus mode](#focus-mode)
+[Desks](#working-with-several-books-on-a-desktop) · [Quote cards](#saving-a-passage-with-its-source) · [Notebook](#academic-notebook) · [Formats](#supported-formats) · [Sources](#sources-and-collections) · [Shortcuts](#keyboard-shortcuts) · [Scans and OCR](#reading-scans) · [Navigation](#book-map) · [Focus mode](#focus-mode)
 
 ## Open your first book
 
@@ -12,6 +12,66 @@
 4. Press **H** and drag across a sentence to highlight it. Press **V** to return to the hand tool.
 
 ![The Art of Slow Reading selected on the illuminated bookshelf](images/library.png)
+
+## Working with several books on a desktop
+
+Choose **Lighting and settings → Light & desk → Desk style** to switch between **Classic** and **Morning by the window**. The style applies to all books and desks on this device. Classic restores each book’s previous surface. The morning desk uses warm ruled notebook paper and keeps the same notes, ink and page positions.
+
+In a window at least 1024 pixels wide, select **Place on desk** on the shelf or in the reader. Select **+** to pick another book. **Back to desk** cancels the selection. The stack icon opens **On the desk**, where you can search, pin, close, arrange or remove books. Removing a book from the desk keeps it in the library.
+
+In **Morning by the window**, click the top cover of the stack above the notebook to open that book at its saved page. The previous book takes its place, so clicking the same spot again takes you back. The notebook and camera stay in place.
+
+When the stack holds two or more books, select **Fan out books** next to **On the desk** to browse all the covers. Click a cover to open it, or click outside the fan or press **Escape** to fold it away.
+
+The fan shows up to seven covers at a time. For more books, use the round arrows, the mouse wheel or **Page Up / Page Down**. Use **← / →** to highlight a cover and **Enter** to open it. Drag the closed stack with the hand tool to move it as a unit. **On the desk → Arrange books** resets its position and gathers loose cards. **Undo arrangement** restores the previous layout.
+
+Select the desk name in the overview and choose **Add desk**. Enter a name such as *Lecture on Dostoevsky* and select **Create**. Use the same menu to switch desks or **Rename desk**. **My desk** on the shelf reopens the last desk you used. **Place on desk** adds a book to that desk.
+
+Each desk keeps its own layout, camera, notebook and cards. You can leave the same book open on different pages. Highlights, bookmarks and other book annotations are shared across desks. Library backups include all desks.
+
+With the hand tool (**V**), drag the wood to pan or use the wheel over the wood to zoom. Drag the middle of a book’s top edge to move it. The outer corners still turn pages. Click a neighbouring book to activate it. **Read** brings the active book closer and **Back to desk** restores your overview.
+
+| Shortcut | Action |
+| --- | --- |
+| Alt + A | Choose a book on the shelf |
+| Alt + B | Find a book on the desk |
+| Alt + arrows | Move the active book. Hold Shift for larger steps. |
+| Alt + 0 | Fit all books in view |
+| Alt + Z | Undo a layout change during the current session |
+
+Each book keeps its own page on the desk. Browsing in the overview leaves your library reading position unchanged. Page turns in **Read** update that position. The layout stays on this device and is included in library backups. Select **Import desks from the archive** during restore. Bookworm keeps different versions of a desk separately.
+
+### Saving a passage with its source
+
+On the desk, highlight text with **H** and release the mouse. Drag the highlighted words with the highlighter or the hand (**V**). Hold **Shift** to start a new highlight over an old one. A scan needs a text layer or OCR to supply the quotation.
+
+Drop on wood for a card or drag the highlight or an existing card to a spot on either open notebook page. Pause to see your typed notes flow around the excerpt. Press **Space** during the drag to switch between compact and full width. To change the width later, click the quotation and select **Full width** or **Compact**.
+
+The notebook keeps the entire quotation, continuing on subsequent pages and skipping occupied sheets. Click **Next** to follow the text or click the book title to return to its source. Moving, resizing or deleting any part affects the whole quotation. If the notebook runs out of space, the original stays where it was. **Esc** cancels a drag. **Alt + Z** undoes placement on the desk.
+
+Click the text to read the entire passage or the source line to open the book at the cited page. **On the desk** searches cards and notebook citations by quotation, title and author. Deleting a citation leaves the highlight in the book. If the book is unavailable, the saved excerpt remains readable.
+
+### Academic notebook
+
+Select **Notebook** on the desk, even if there are no books. Drag the binding or cover to move it. With the hand tool, click a free line on either page to start writing at that indent. You can fill gaps above or between entries. Clicking existing text places the caret among its letters. Press **Esc** or **Ctrl + Enter** to finish. The notebook has 96 pages with 30 lines on each. You can also use the reader’s pen, pencil, highlighter and eraser on the paper.
+
+Choose **Zoom in on notebook**, double-click the paper or scroll up over the paper to open the spread. Use the wheel over a passage or **+** and **−** to zoom up to 400%. Drag the enlarged paper with the hand tool or middle mouse button to pan. **0** fits the spread. **I** hides the controls. **Back to desk** or **Esc** restores the previous desk view.
+
+Choose **Note (N)** and click a spot on either page. Write a note, choose a color and press **Ctrl + Enter** or **Done**. Click its numbered slip with the hand tool to edit or delete it.
+
+Drag an outer page edge or use the notebook arrows to turn pages. In the close-up, click the bookmark beside either page number to mark that page. Click again to remove it. **B** toggles the last page you used on this spread, or the left page by default. Colored tabs appear only for saved notes and bookmarks. Click a tab to return to the page.
+
+**Put notebook away** keeps the current spread, text, drawings, notes and bookmarks. Each notebook belongs to its desk and is included in library backups. Export Markdown to keep the typed text, quotations with source details, notes and bookmarks. Use a [full library backup](storage.md#full-library-backup) to preserve the drawings and page layout as well.
+
+### Notebook typography
+
+Drag over words on a notebook page, then use **Aa**, the percentage button or the ink circle. These controls keep the same selection, so you can change the font, size and color independently. **Ctrl + Z** undoes an edit and **Ctrl + Shift + Z** redoes it while you are typing. For a quotation, click the passage and select words in the full text dialog. Its link and highlight remain intact.
+
+Use **B** (Ctrl+B), **I** (Ctrl+I) and **U** (Ctrl+U) to toggle bold, italics and underlining in notes or quotations. You can combine them. If only some of the selected words are bold, pressing **B** makes the entire selection bold. Press it again to remove bold. With just the cursor in a note, the buttons set the style for what you type next.
+
+Choose a heading (175%), subheading (135%), body text (100%) or small text (85%). You can also enter a whole number from 75 to 200 and click **Apply**. Press **Enter** after a large heading to return to the normal size. If the text would overflow the page, the notebook keeps your previous formatting and prompts you to choose a smaller size.
+
+With just a caret, the controls style new text. Press **Esc** to leave the editor and use the controls in the close-up to change notebook defaults. Individually styled words retain their overrides. Choose one of eight inks or enter a six-digit hex value such as `#273d68` and click **Apply**. If the text would overflow, the previous style stays in place.
 
 ## Read aloud
 
@@ -137,6 +197,8 @@ Book details stay on the device and are included in [full library backups](stora
 ![A highlighted passage on the left and a margin note on the right](images/notes.png)
 
 The 3D view keeps the two pages of a spread together. Use **D** to focus on a [single page](#focus-mode) or **T** to read reflowed text with adjustable type, line spacing and line length. Pages without a text layer retain their images.
+
+In **Lighting and settings → Reading → Text on book pages**, adjust **Text sharpness** to sharpen stroke edges and **Text contrast** to change how strongly letters stand out from the paper. Both sliders update the 3D spread immediately. Bookworm remembers them for this book on this device, across both desk styles. **Reset** restores 35% sharpness and 110% contrast without changing the paper or scan settings.
 
 Choose a tool to highlight a passage, underline it, draw or leave a [margin note](#note-tabs). With the underline tool selected, choose a straight or wavy line next to the colors. The style applies to new underlines, syncs with them and appears in text view. Use **Contents and notes** to revisit chapters, bookmarks and annotations. On image-only pages, draw freehand or [recognize the text](#reading-scans) first.
 

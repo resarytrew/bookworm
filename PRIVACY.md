@@ -1,6 +1,8 @@
-# Bookworm privacy guide · 1.2.1
+# Bookworm privacy guide · 2.0.0
 
 New libraries start in this browser. Reading a local book, adding a note and running OCR work without a sync account. **About Bookworm → Privacy** shows your current connection and controls for pausing, locking and erasing data.
+
+Desks, quote cards and notebooks stay in this browser’s local storage. A quote can contain text from your books. Enabling book sync does not upload these workspaces. [Full library backups](docs/storage.md#full-library-backup) include them. Exported Markdown files are plain text.
 
 ## Where your data goes
 

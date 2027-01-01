@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookworm · Письменный стол</title>
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<canvas id="world" aria-label="Трёхмерный письменный стол"></canvas>
+<header>
+  <nav><button id="shelf" class="gold" aria-label="Добавить книгу с полки" title="Взять книгу с полки">＋</button><button id="items">На столе</button></nav>
+  <button id="name"></button>
+  <nav><button id="home" title="Показать все предметы">Весь стол</button><button id="help" aria-label="Как пользоваться">?</button></nav>
+</header>
+<div role="status" id="msg">Для запуска откройте Bookworm-3D.html после сборки по README.md</div>
+<div id="hint"></div>
+<footer>
+  <nav id="tools"><button id="read">Приблизить</button><button id="prev" aria-label="Назад">‹</button><span id="number"></span><button id="next" aria-label="Вперёд">›</button>
+    <button id="marker">Маркер</button><button id="extract">Выписать</button><button id="back" hidden>Вернуться</button></nav>
+  <nav id="shelfbar" hidden><button id="cancel">Вернуться на стол</button></nav>
+</footer>
+<dialog><form method="dialog"><button aria-label="Закрыть">×</button></form><div id="panel"></div></dialog>
+<script type="module" src="desk.js"></script>
+</body></html>
