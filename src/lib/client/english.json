@@ -757,7 +757,7 @@
   "Доступна версия {0}": "Version {0} is available",
   "Скопировать сведения": "Copy details",
   "Что нового": "What’s new",
-  "Обновили 3D-шкаф и карту книги. Теперь можно слушать книги на английском без сети, возвращаться к месту чтения, смотреть историю и время до конца главы, фильтровать пометки по типу. На полке появились новогодние украшения.": "Explore the new 3D bookcase and book map. Listen to English books offline, resume where you left off, revisit recent pages, see the time left in a chapter and filter annotations by type. Look for New Year decorations on the shelf.",
+  "На компьютере можно создать отдельный стол для каждого проекта. Откройте книги рядом, перетащите выделенный текст на стол и нажмите на источник, чтобы вернуться к нужной странице. В блокноте можно оформить текст, нарисовать схему и выгрузить конспект в Markdown. Попробуйте оформление «Утро у окна».": "On desktop, create a desk for each project. Open books side by side, drag a highlight onto the desk and click its source to return to the page. Format notes, sketch diagrams and export your notebook text as Markdown. Try the new Morning by the window desk style.",
   "История версий": "Release history",
   "Чтобы обновить сервер, обратитесь к его владельцу.": "Contact the server owner to upgrade.",
   "Пропустить версию": "Skip this version",

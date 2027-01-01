@@ -143,7 +143,7 @@ export function ReleaseSettings({ online, cached }: { online: boolean; cached: b
     {fallback && <pre className="select-all">{fallback}</pre>}
     <details>
       <summary className="cursor-pointer">{tr("Что нового")}</summary>
-      <p className="mt-2">{tr("Обновили 3D-шкаф и карту книги. Теперь можно слушать книги на английском без сети, возвращаться к месту чтения, смотреть историю и время до конца главы, фильтровать пометки по типу. На полке появились новогодние украшения.")}</p>
+      <p className="mt-2">{tr("На компьютере можно создать отдельный стол для каждого проекта. Откройте книги рядом, перетащите выделенный текст на стол и нажмите на источник, чтобы вернуться к нужной странице. В блокноте можно оформить текст, нарисовать схему и выгрузить конспект в Markdown. Попробуйте оформление «Утро у окна».")}</p>
     </details>
     {process.env.NEXT_PUBLIC_BOOKWORM_PRIVATE !== "true" && <button className="cursor-pointer underline" onClick={() => window.open(releases, "_blank", "noopener,noreferrer")}>{tr("История версий")} · GitHub ↗</button>}
     {enabled && <>
