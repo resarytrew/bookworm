@@ -2,13 +2,13 @@
 
 [Try Bookworm](https://resarytrew.github.io/bookworm/) · [Source code](https://github.com/resarytrew/bookworm) · [Screenshots](#screenshots) · [App icon](#app-icon) · [Video guide](#video-guide) · [Coverage](#coverage)
 
-[![A page curls above the open book as the reader drags it across the desk](images/page-turn-thumb.jpg)](images/page-turn.png)
+[![Morning by the window with a research notebook and a linked quote card](images/morning-desk.jpg)](https://resarytrew.github.io/bookworm/bookworm-desk.mp4)
 
-[Download the page turn](images/page-turn.png?raw=true) · PNG, 2160 × 1350 · *The Art of Slow Reading*, the English sample book.
+[Watch Bookworm 2.0 in 58 seconds](https://resarytrew.github.io/bookworm/bookworm-desk.mp4) · [Download the cover image](images/morning-desk.jpg?raw=true)
 
 ## In one sentence
 
-Bookworm is an open-source browser app that lets you turn the pages of digital books by hand, mark passages and write in the margins.
+Bookworm is an open-source 3D reading desk where you can open books side by side, collect quotations and follow each one back to its page.
 
 ## About Bookworm
 
@@ -29,7 +29,19 @@ Open a PDF in Bookworm and a copy appears on a wooden shelf. Pick it up, pull a 
 
 ## Screenshots
 
-The screenshots show the English interface and built-in sample book. Select a preview or a download link for the **2160 × 1350 PNG**. [The page turn](images/page-turn.png?raw=true) is also available in full resolution.
+### The reading desk in Bookworm 2.0
+
+These English screenshots follow a study of long-context language models. Each image opens as a full-size JPEG.
+
+| [Morning by the window](images/morning-desk.jpg) | [Classic](images/classic-desk.jpg) |
+| --- | --- |
+| [![Book, notebook and movable lamp on the morning desk](images/morning-desk.jpg)](images/morning-desk.jpg) | [![Quote cards above open reference books](images/classic-desk.jpg)](images/classic-desk.jpg) |
+| [Marking a passage](images/annotate-desk.jpg) | [Research notebook](images/research-notebook.jpg) |
+| [![A note attached to a chart](images/annotate-desk.jpg)](images/annotate-desk.jpg) | [![Formatted notes, quotations and a graph](images/research-notebook.jpg)](images/research-notebook.jpg) |
+
+### Sample book
+
+The following screenshots show the English interface and built-in sample book. Select a preview or a download link for the **2160 × 1350 PNG**. [The page turn](images/page-turn.png?raw=true) is also available in full resolution.
 
 ### The library
 
@@ -57,7 +69,15 @@ The screenshots show the English interface and built-in sample book. Select a pr
 
 ## Video guide
 
-[Watch the original demo](../README.md#watch-the-bookworm-demo) · [Play the MP4](https://resarytrew.github.io/bookworm/bookworm-demo.mp4) · [Open the animated preview](bookworm-preview.gif)
+### Bookworm 2.0
+
+[Watch the English walkthrough](https://resarytrew.github.io/bookworm/bookworm-desk.mp4) · [Scene guide](../README.md#watch-the-bookworm-demo) · [Animated quote cards](media/quote-cards.gif)
+
+The silent screen recording runs for 58.4 seconds at 1280 × 720, 30 fps. It follows one research question from the bookshelf to a notebook with linked quotations and a hand-drawn figure.
+
+### Original physics textbook demo
+
+[Watch the original demo](https://github.com/user-attachments/assets/a03b2edc-7f04-478e-ae2b-09d0d530532b) · [Play the MP4](https://resarytrew.github.io/bookworm/bookworm-demo.mp4) · [Open the animated preview](bookworm-preview.gif)
 
 The video follows a 189-page physics textbook. The interface and captions are in Russian. The soundtrack includes page turns and pen strokes.
 
@@ -96,4 +116,4 @@ These articles describe the versions available at publication. For current limit
 
 For the app screenshots above, please credit **Bookworm by Resarytrew**. Link to [the project](https://github.com/resarytrew/bookworm).
 
-The [MIT license](../LICENSE) covers Bookworm’s original code and documentation. [Third-party components and fonts](../public/third-party-notices.txt) retain their own terms. The GIF and video show a third-party textbook. Link to the demonstrations for viewing. Bookworm does not grant permission to republish textbook pages, third-party artwork or material from the linked articles.
+The [MIT license](../LICENSE) covers Bookworm’s original code and documentation. [Third-party components and fonts](../public/third-party-notices.txt) retain their own terms. The original demo shows a third-party textbook. The 2.0 walkthrough includes excerpts from research papers. Link to the demonstrations for viewing. Bookworm does not grant permission to republish textbook pages, third-party artwork or material from the linked articles.

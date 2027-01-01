@@ -38,6 +38,8 @@ jobs:
           BOOKWORM_FIREBASE_CONFIG: ${{ github.repository == 'resarytrew/bookworm' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.BOOKWORM_FIREBASE_CONFIG || '' }}
           BOOKWORM_UPDATE_CHECKS: ${{ github.repository == 'resarytrew/bookworm' && 'off' || 'on' }}
           BOOKWORM_BASE_PATH: /${{ github.event.repository.name }}
+      - name: Include the walkthrough on GitHub Pages
+        run: cp docs/media/bookworm-desk.mp4 site/out/bookworm-desk.mp4
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
