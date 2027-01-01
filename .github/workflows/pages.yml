@@ -40,6 +40,8 @@ jobs:
           BOOKWORM_BASE_PATH: /${{ github.event.repository.name }}
       - name: Include the walkthrough on GitHub Pages
         run: cp docs/media/bookworm-desk.mp4 site/out/bookworm-desk.mp4
+      - name: Package the press kit for GitHub Pages
+        run: node site/press-kit.mjs site/out/bookworm-press-kit.zip
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:

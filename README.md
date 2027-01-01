@@ -210,7 +210,7 @@ For server sync with PostgreSQL, see [Hosting your own sync service](docs/develo
 
 ## Documentation and license
 
-Featured in <a href="https://www.tomshardware.com/software/applications/open-source-web-app-turns-pdfs-and-epubs-into-3d-books-you-can-leaf-through-in-a-browser-bookworm-supports-annotations-bookmarks-and-encrypted-multi-device-sync">Tom’s&nbsp;Hardware</a> · [More coverage](docs/press.md#coverage) · [Press kit](docs/press.md)
+Featured in <a href="https://www.tomshardware.com/software/applications/open-source-web-app-turns-pdfs-and-epubs-into-3d-books-you-can-leaf-through-in-a-browser-bookworm-supports-annotations-bookmarks-and-encrypted-multi-device-sync">Tom’s&nbsp;Hardware</a> · [More coverage](docs/press.md#coverage) · [Press kit](docs/press.md) · [Пресс-релиз на русском](docs/press.ru.md)
 
 [Reading guide](docs/reading.md) · [Keyboard shortcuts](docs/reading.md#keyboard-shortcuts) · [Storage and sync](docs/storage.md) · [Report an issue](https://github.com/resarytrew/bookworm/issues)
 

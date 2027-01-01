@@ -1,33 +1,84 @@
-# Bookworm press kit
+# A history teacher built Bookworm to bring the reading desk into the browser
 
-[Try Bookworm](https://resarytrew.github.io/bookworm/) · [Source code](https://github.com/resarytrew/bookworm) · [Screenshots](#screenshots) · [App icon](#app-icon) · [Video guide](#video-guide) · [Coverage](#coverage)
+**Press release · Orenburg, Russia · January 1, 2027** · [Русская версия](press.ru.md) · [Download the press kit](https://resarytrew.github.io/bookworm/bookworm-press-kit.zip)
 
-[![Morning by the window with a research notebook and a linked quote card](images/morning-desk.jpg)](https://resarytrew.github.io/bookworm/bookworm-desk.mp4)
+[Try Bookworm](https://resarytrew.github.io/bookworm/) · [Source code](https://github.com/resarytrew/bookworm) · [Screenshots](#screenshots) · [GIFs](#animated-demos) · [App icon](#app-icon) · [Video guide](#video-guide) · [Coverage](#coverage)
 
-[Watch Bookworm 2.0 in 58 seconds](https://resarytrew.github.io/bookworm/bookworm-desk.mp4) · [Download the cover image](images/morning-desk.jpg?raw=true)
+**Bookworm 2.0 gives readers a free, open-source desk where they can keep several books open, arrange quotations and write in a notebook. A click on the source beneath a quote takes them back to the page. No account is required.**
+
+In [Alexander Pushkin’s history of the Pugachev rebellion](https://rvb.ru/pushkin/01text/08history/01pugatchev/1063-03.htm), snow falls outside Orenburg on October 16. In his novel [*The Captain’s Daughter*](https://rvb.ru/pushkin/01text/06prose/01prose/0869-10.htm), the narrator measures the snow another way. It is deep enough to put the infantry at a disadvantage against horsemen.
+
+There’s a history lesson in those two passages. Open them side by side and ask the class what the same writer was doing with the same detail in two different books.
+
+[![Two passages about snow in Orenburg, a source card and a teacher’s notebook on the morning desk](images/orenburg-desk.jpg)](images/orenburg-desk.jpg)
+
+*An example lesson prepared in Bookworm. [Download the illustrated Russian handout](media/orenburg.pdf?raw=true) or [watch a 58-second research session in English](https://resarytrew.github.io/bookworm/bookworm-desk.mp4).*
+
+**Evgeny Vladimirovich Nekrytyi (Некрытый Евгений Владимирович)** teaches history and social studies at the Orenburg Presidential Cadet School (ФГКОУ «Оренбургское ПКУ») in Orenburg, Russia. He created Bookworm to give teachers, students, researchers and anyone who loves books a free, easy way to read slowly and attentively. He plans to maintain the application and release regular updates.
 
 ## In one sentence
 
-Bookworm is an open-source 3D reading desk where you can open books side by side, collect quotations and follow each one back to its page.
+Bookworm lets you leave a book open to one page for tomorrow’s class and another for your own research, with a separate notebook waiting on each desk.
 
 ## About Bookworm
 
-Open a PDF in Bookworm and a copy appears on a wooden shelf. Pick it up, pull a corner and the page bends under your pointer. You can catch the sheet halfway through a turn or keep a finger on a diagram while you read ahead. A map of the book shows where you left notes. For a scanned book, Bookworm can recognize text on your device and export a searchable PDF. The original file stays on the device, even when you sync your place and annotations.
+Drag a highlighted passage onto the wood to make a quote card. Arrange an eyewitness account beside a historian’s conclusion. Click the card to read the whole extract, then click the source to check the paragraph that came before it.
+
+Drag a card into the notebook and typed notes flow around it. A long quotation continues on the next available pages. When the lesson is over, the books, cards and notebook stay where you left them. Book annotations are shared across desks. The questions for each class stay in that desk’s notebook.
+
+## How the desk compares
+
+[Apple Books on iPhone](https://support.apple.com/guide/iphone/iph17bf340c1/ios) lets readers revisit a passage from a list of highlights. [calibre](https://manual.calibre-ebook.com/viewer.html#highlighting-text) can show annotations from across a library. Bookworm lets readers put a handful of those passages in a chosen order next to the books they came from.
+
+Research tools also keep notes connected to sources. [Zotero](https://www.zotero.org/support/pdf_reader#adding_annotations_to_notes) adds citations and links back to the PDF when readers drag annotations into notes. [LiquidText](https://www.liquidtext.net/liquidtextadeeperdive) lets readers arrange excerpts from several documents on an open workspace and return to the originals.
+
+Bookworm combines those familiar reading habits with a particular kind of spatial memory. You might remember a sentence near the top of a left-hand page or a sketch underneath a quotation. The desk preserves those positions across sessions, down to the open spread in the notebook. The whole setup runs in a browser and works offline once installed.
+
+## What readers can do
+
+- **Arrange a desk for each project.** In Classic, open several books side by side. In Morning by the window, move the lamp, cup or flower, fan out a stack of books and choose a cover. Search cards and notebook quotations by text, author or title. Undo an arrangement to restore the previous layout.
+- **Keep a finger on a page.** Pin a map with **F**, read ahead, hold **Q** to glance at the map and release to resume. Catch a turning page halfway or turn motion off. Switch between a spread, a single page and reflowed text. Adjust the lighting, paper, sound, type, contrast and sharpness.
+- **Find a passage again.** Zoom in on a figure, browse a map of the book, revisit recent pages and estimate reading time. Filter annotations, recover earlier edits and return to the last reading position.
+- **Make a 96-page notebook your own.** Choose from six typefaces, change size and ink, and apply bold, italics or underlining to individual words. Draw with pen or pencil, highlight, erase, add notes and bookmark pages. Markdown export includes typed text, quotes, sources, notes and bookmarks. A full library backup preserves drawings and layout.
+- **Read scans and listen offline.** Recognize text on the device, search a scanned page and export a searchable PDF. Eight English voices offer adjustable speed, sentence highlighting and automatic page turns. First playback downloads about 40 MB.
+- **Organize a collection.** Import files in batches, browse Calibre or OPDS catalogs, spot duplicates, group editions and create smart shelves.
 
 ## Facts at a glance
 
 | Topic | Details |
 | --- | --- |
 | Project | [Bookworm](../README.md) by [Resarytrew](https://github.com/resarytrew) |
-| Access | [Open in a browser](https://resarytrew.github.io/bookworm/) with WebGL 2. No sign-up required. A sample book is included. |
+| Access | [Open in a browser](https://resarytrew.github.io/bookworm/) with WebGL 2. No sign-up required. A sample book is included. The multi-book desk needs a desktop window at least 1024 pixels wide. Single books also work on phones. |
 | Formats | DRM-free PDF, EPUB, FB2, TXT and CBZ. Up to 300 MiB per file, subject to [memory and archive limits](reading.md#supported-formats). |
 | Languages | English, Russian, Spanish, German, Italian and French for the interface and [text recognition](reading.md#reading-scans). The two settings are independent. |
 | Offline use | Open the [production app](storage.md#install-bookworm-and-read-offline) online first and wait for the offline-ready message. |
-| Sync | Optional on the public site. Add the same file on each device. The service matches files by fingerprint and syncs progress, bookmarks and annotations. [What stays local](storage.md#sync-across-devices). |
+| Sync | Optional on the public site. Add the same file on each device. The hosted reader encrypts progress, bookmarks and annotations before syncing. Books, desks, cards and notebooks stay local. Move them with a password-protected library backup. [What stays local](storage.md#sync-across-devices). |
 | Technology | Next.js, React, Three.js, PDF.js and Tesseract.js. [Architecture](architecture.md) · [Self-hosting](development.md#deployment) |
 | License | [MIT](../LICENSE) for the original code and documentation. See [credits and usage](#credits-and-usage) for media. |
 
+## Animated demos
+
+| [Choose a book from the stack](media/choose-a-book.gif) | [Carry a passage into the notebook](media/quote-to-notebook.gif) |
+| --- | --- |
+| [![Two books fan out and the reader chooses one](media/choose-a-book.gif)](media/choose-a-book.gif) | [![A highlighted passage moves to the notebook](media/quote-to-notebook.gif)](media/quote-to-notebook.gif) |
+
+[Open a book](media/turn-a-page.gif) · [Arrange cards and check the source](media/quote-cards.gif) · [Move from the desk to the Russian handout](media/orenburg-reading.gif)
+
 ## Screenshots
+
+### Orenburg history lesson
+
+[Bookshelf](images/orenburg-shelf.jpg) · [Desk and lesson notes](images/orenburg-desk.jpg) · [Close-up of the two texts](images/orenburg-reading.jpg) · [Teacher’s handout](media/orenburg.pdf?raw=true)
+
+### Research workflow in English
+
+Six Full HD images, 1920 × 1080 pixels. Select a caption or image for the original JPEG.
+
+| [Library](images/research-shelf.jpg) | [Opening a book](images/open-book.jpg) | [Switching papers](images/book-fan.jpg) |
+| --- | --- | --- |
+| [![A paper on the bookshelf](images/research-shelf.jpg)](images/research-shelf.jpg) | [![A page curls back to reveal a chart](images/open-book.jpg)](images/open-book.jpg) | [![Books fanned out in the morning light](images/book-fan.jpg)](images/book-fan.jpg) |
+| [Highlighting](images/highlighter.jpg) | [Checking a source](images/source-card.jpg) | [Notebook typography](images/notebook-type.jpg) |
+| [![A marker crossing a line of text](images/highlighter.jpg)](images/highlighter.jpg) | [![A quotation with a link to its source](images/source-card.jpg)](images/source-card.jpg) | [![The font menu above a selected heading](images/notebook-type.jpg)](images/notebook-type.jpg) |
 
 ### The reading desk in Bookworm 2.0
 
@@ -114,6 +165,6 @@ These articles describe the versions available at publication. For current limit
 
 ## Credits and usage
 
-For the app screenshots above, please credit **Bookworm by Resarytrew**. Link to [the project](https://github.com/resarytrew/bookworm).
+For the app screenshots above, please credit **Bookworm / Evgeny Nekrytyi**. Link to [the project](https://github.com/resarytrew/bookworm).
 
-The [MIT license](../LICENSE) covers Bookworm’s original code and documentation. [Third-party components and fonts](../public/third-party-notices.txt) retain their own terms. The original demo shows a third-party textbook. The 2.0 walkthrough includes excerpts from research papers. Link to the demonstrations for viewing. Bookworm does not grant permission to republish textbook pages, third-party artwork or material from the linked articles.
+The [MIT license](../LICENSE) covers Bookworm’s original code and documentation. [Third-party components and fonts](../public/third-party-notices.txt) retain their own terms. The Orenburg handout features an illustrative skyline and passages from Pushkin linked above. The original demo shows a third-party textbook. The 2.0 walkthrough includes excerpts from research papers. Link to the demonstrations for viewing. Bookworm does not grant permission to republish textbook pages, third-party artwork or material from the linked articles.
