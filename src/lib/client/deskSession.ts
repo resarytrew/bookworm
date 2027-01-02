@@ -83,10 +83,7 @@ export class DeskSession {
   }
   readonly books = new Map<string,BookMeta>();
   blocked = false;
-  setBlocked(value: boolean) {
-    this.blocked = value;
-    if (value) this.scene?.dismissFan();
-  }
+  setBlocked(value: boolean) { this.blocked = value; }
 
   constructor(initial: DeskState, books: BookMeta[], private write: (state: DeskState) => void,
     readonly pick: () => void, private failed: () => void) {

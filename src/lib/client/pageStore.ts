@@ -97,7 +97,6 @@ export class PageStore {
       this.text.wordsNow.set(n, words);
       // OCR boxes already follow the ink.
       this.text.aligned.add(n);
-      this.invalidate(n);
       await this.saveScan(n, words);
     }
     return words;
@@ -223,10 +222,7 @@ export class PageStore {
     this.invalidate(flash?.page ?? -1);
   }
 
-  onVisibleChange?: () => void;
-
   private invalidate(n?: number) {
-    if (n === undefined || this.pinned.has(n)) this.onVisibleChange?.();
     if (n === undefined) this.entries.forEach((e) => (e.dirty = true));
     else {
       const e = this.entries.get(n);
@@ -338,7 +334,7 @@ export class PageStore {
         ctx.drawImage(raw, 0, 0, print.width, print.height);
         e.reversePrint = print;
         this.invalidate(n % 2 ? n + 1 : n - 1);
-        this.invalidate(n);
+        e.dirty = true;
       } catch (err) {
         if (!this.disposed) console.warn(tr("Не удалось отрисовать страницу"), n, err);
       }
@@ -837,7 +833,6 @@ export class PageStore {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.onVisibleChange = undefined;
     this.scans.stop();
     this.releaseGraphics();
     void this.doc.pdf?.loadingTask.destroy();

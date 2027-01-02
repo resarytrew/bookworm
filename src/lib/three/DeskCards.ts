@@ -46,7 +46,7 @@ export class DeskCards {
   private landing?:{flight:QuoteFlight;id:string;detail:boolean};
   private visible=false;
   get busy(){return !!this.drag;}
-  get animating(){return !!this.landing || !!this.drag?.flight?.moving || this.pad.previewPending;}
+  get animating(){return !!this.landing || !!this.drag?.flight;}
   private get canvas(){return this.world.renderer.domElement;}
 
   constructor(private desk:DeskSession,private world:DeskWorld,private pad:AcademicNotebook,

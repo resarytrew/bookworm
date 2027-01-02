@@ -31,7 +31,7 @@ export function rememberSpread(session: DeskSession, id: string, page: number, s
   session.remember(id,{page,image});
 }
 
-function volumeMesh(session: DeskSession, v: Volume, morning:boolean, invalidate?:()=>void) {
+function volumeMesh(session: DeskSession, v: Volume, morning:boolean) {
   const info = session.books.get(v.id);
   const group = new THREE.Group();
   const closed = morning || v.closed || !info;
@@ -65,7 +65,6 @@ function volumeMesh(session: DeskSession, v: Volume, morning:boolean, invalidate
       ctx.fillRect(W-42,0,84,H);
     }
     map.needsUpdate = true;
-    invalidate?.();
   }
   let disposed=false;
   if(morning && info) {
@@ -142,7 +141,6 @@ export class DeskObjects {
     private active: THREE.Group, public height: number) {}
 
   toggleFan() {
-    this.world.invalidate?.();
     if (this.fan) return this.fan.close();
     const others=this.session.initial.others;
     if (!others.length) return;
@@ -157,7 +155,7 @@ export class DeskObjects {
       return entries.map(v=>{
         let model=this.models.get(v.id);
         if(!model){
-          model=volumeMesh(this.session,v,true,this.world.invalidate);
+          model=volumeMesh(this.session,v,true);
           this.world.scene.add(model.group);
           this.models.set(v.id,model);
         }
@@ -182,7 +180,6 @@ export class DeskObjects {
     group.position.y = y;
     group.updateMatrixWorld(true);
     this.world.renderer.shadowMap.needsUpdate = true;
-    this.world.invalidate?.();
   }
 
   layout() {
@@ -219,7 +216,7 @@ export class DeskObjects {
     visible.forEach((v,i) => {
       let model = this.models.get(v.id);
       if (!model) {
-        model = volumeMesh(this.session,v,morning,this.world.invalidate);
+        model = volumeMesh(this.session,v,morning);
         this.world.scene.add(model.group);
         this.models.set(v.id,model);
         this.lastCheck = -Infinity;
@@ -242,8 +239,8 @@ export class DeskObjects {
     });
   }
 
-  visiblePages(time:number, final:boolean) {
-    if (!this.models.size || (!final && time-this.lastCheck < .2)) return;
+  visiblePages(time:number) {
+    if (!this.models.size || time-this.lastCheck < .2) return;
     this.lastCheck = time;
     if (this.world.desk.morning) {
       const {book,others} = this.session.initial;
@@ -253,7 +250,7 @@ export class DeskObjects {
         model.queued = true;
         this.load(top,model);
       }
-      if (book && !this.spare) this.spare = {id:book.id,model:volumeMesh(this.session,book,true,this.world.invalidate)};
+      if (book && !this.spare) this.spare = {id:book.id,model:volumeMesh(this.session,book,true)};
       return;
     }
     const { camera } = this.world;

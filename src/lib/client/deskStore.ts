@@ -12,7 +12,7 @@ export function deskPath(id?: string, page?: number) {
 }
 
 function browserStore() {
-  const name = process.env.NEXT_PUBLIC_BOOKWORM_GPU_TEST === "1" ? "bookworm.desk.v1.mac-test" : "bookworm.desk.v1.browser";
+  const name = "bookworm.desk.v1.browser";
   return {
     name, get: async () => localStorage.getItem(name),
     set: async (value: string) => localStorage.setItem(name, value),
