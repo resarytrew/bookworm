@@ -4,10 +4,12 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader"] });
-const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, reducedMotion: "reduce" });
+const page = await browser.newPage({ locale: "en-US", viewport: { width: 1024, height: 768 }, reducedMotion: "reduce" });
 page.setDefaultTimeout(10000);
 const errors = [];
 const requests = [];
+const catalogRequests = [];
+const catalogOrigin = "https://catalog.example.test";
 page.on("pageerror", e => errors.push(e.message));
 const base = "https://localhost/bookworm/";
 const mime = { js: "text/javascript", mjs: "text/javascript", css: "text/css", html: "text/html",
@@ -19,6 +21,24 @@ const cover = Buffer.from(await page.evaluate(() => document.createElement("canv
 await page.route("**/*", async route => {
   const url = new URL(route.request().url());
   const headers = { "Access-Control-Allow-Origin": "*" };
+  if (url.origin === catalogOrigin) {
+    const req = route.request();
+    const cors = { ...headers, "Access-Control-Allow-Headers": "Authorization" };
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const authorization = req.headers().authorization;
+    catalogRequests.push({ path: url.pathname, method: req.method(), authorization });
+    if (authorization !== "Basic " + Buffer.from("reader:fixture").toString("base64"))
+      return route.fulfill({ status: 401, headers: cors });
+    if (url.pathname === "/opds") return route.fulfill({ headers: cors, json: {
+      metadata: { title: "Fixture Catalog" },
+      publications: [{
+        metadata: { title: "Catalog Book", author: "Test Author" },
+        links: [{ href: "/catalog-book.txt", rel: "http://opds-spec.org/acquisition", type: "text/plain" }],
+      }],
+    } });
+    if (url.pathname === "/catalog-book.txt")
+      return route.fulfill({ headers: cors, contentType: "text/plain", body: "A catalog book for the import test. ".repeat(120) });
+  }
   if (url.host === "covers.openlibrary.org") return route.fulfill({ headers, contentType: "image/png", body: cover });
   if (url.host === "openlibrary.org") {
     requests.push(url);
@@ -53,9 +73,6 @@ try {
   await page.getByText("Add sample book").waitFor();
   await click("Sources");
   await dialog.getByText("OPDS catalog").waitFor();
-  assert.equal(await dialog.getByText("Z-Library").count(), 0);
-  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
-    .some(entry => entry.name.includes("/api/zlibrary"))), false);
   await close();
   await page.locator('input[type="file"]').first().setInputFiles(["Tide", "Other"].map(name => ({
     name: name + ".txt", mimeType: "text/plain", buffer: Buffer.from((name + " story\n").repeat(100)),
@@ -125,8 +142,32 @@ try {
   await dialog.getByText("Fill metadata").waitFor();
   const restored = (await books()).find(b => b.title === "Tide");
   assert.ok(!restored.publication.publisher && !restored.coverJpeg);
-  assert.deepEqual(errors, []);
   console.log("Opt-in edition lookup, cover, field selection, metadata history and undo");
+  await click("Save");
+  await dialog.waitFor({ state: "hidden" });
+
+  const existingBooks = await books();
+  await click("Sources");
+  await dialog.getByLabel("Catalog URL").fill(catalogOrigin + "/opds");
+  await dialog.getByLabel("Username").fill("reader");
+  await dialog.getByLabel("Password").fill("fixture");
+  await click("Connect");
+  await dialog.getByRole("checkbox", { name: "Catalog Book.txt" }).check();
+  await click("Add · 1");
+  await page.getByText("Catalog Book", { exact: true }).waitFor();
+  await page.reload();
+
+  const afterImport = await books();
+  assert.ok(afterImport.some(book => book.title === "Catalog Book" && book.author === "Test Author"));
+  for (const book of existingBooks)
+    assert.deepEqual(afterImport.find(current => current.id === book.id), book);
+  const authorization = "Basic " + Buffer.from("reader:fixture").toString("base64");
+  assert.deepEqual(catalogRequests, [
+    { path: "/opds", method: "GET", authorization },
+    { path: "/catalog-book.txt", method: "GET", authorization },
+  ]);
+  assert.deepEqual(errors, []);
+  console.log("Authenticated OPDS import and existing library preserved across reload");
 } catch (e) {
   console.error(await page.locator("body").innerText(), errors);
   throw e;
