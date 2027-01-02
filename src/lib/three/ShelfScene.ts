@@ -50,6 +50,7 @@ export class ShelfScene {
   private hover = -1;
   private pointer = new THREE.Vector2(0, 0);
   private raycaster = new THREE.Raycaster();
+  private disposed = false;
   private raf = 0;
   private last = performance.now();
   private motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -127,6 +128,7 @@ export class ShelfScene {
     el.addEventListener("pointerup", this.up);
     el.addEventListener("pointerleave", this.leave);
     el.addEventListener("pointercancel", this.leave);
+    el.addEventListener("webglcontextrestored", this.restore);
     this.motion.addEventListener("change", this.wake);
     el.addEventListener("wheel", this.wheel, { passive: true });
     this.observer = new ResizeObserver(() => this.resize());
@@ -225,7 +227,7 @@ export class ShelfScene {
 
   setCover(id: string, image: HTMLCanvasElement) {
     const book = this.books.find(b => b.id === id);
-    if (!book || book.original === image) return;
+    if (this.disposed || !book || book.original === image) return;
     book.original = image;
     book.art.map?.dispose();
     book.art.map = book.art.bumpMap = tex(jacket(image, book.color));
@@ -444,8 +446,13 @@ export class ShelfScene {
   }
 
   // Keep an idle shelf still, including on battery-powered tablets.
+  private restore = () => {
+    if (this.bookcase) this.bookcase.wake();
+    else this.wake();
+  };
+
   private wake = () => {
-    if (!this.raf) this.raf = requestAnimationFrame(this.loop);
+    if (!this.disposed && !this.raf) this.raf = requestAnimationFrame(this.loop);
   };
 
   private loop = (now: number) => {
@@ -561,6 +568,8 @@ export class ShelfScene {
   };
 
   dispose() {
+    this.disposed = true;
+    this.renderer.domElement.removeEventListener("webglcontextrestored", this.restore);
     this.bookcase?.dispose();
     cancelAnimationFrame(this.raf);
     this.motion.removeEventListener("change", this.wake);

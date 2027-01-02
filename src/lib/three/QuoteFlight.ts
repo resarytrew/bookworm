@@ -37,6 +37,7 @@ export class QuoteFlight {
   private lift=0;
   private previous:THREE.Vector3;
   private dismiss=false;
+  moving=true;
 
   constructor(scene:THREE.Scene,private clip:Citation,readonly origin:Landing,private reduced:boolean,morning:boolean) {
     paperWash(this.face.material,morning);
@@ -120,7 +121,12 @@ export class QuoteFlight {
     const air=rise*(1-touch);
     const flex=target.paperWidth?0:air;
     const dx=this.velocity.x*flex,dy=this.velocity.y*flex;
-    this.lift+=((target.paperWidth?.014:.118)-this.lift)*shape;
+    const targetLift = target.paperWidth ? .014 : .118;
+    this.lift+=(targetLift-this.lift)*shape;
+    this.moving=!this.reduced && (rise<1 || this.pos.distanceToSquared(target.center)>1e-10 ||
+      Math.abs(target.width-this.size.x)+Math.abs(target.height-this.size.y)>1e-5 ||
+      Math.abs(targetLift-this.lift)>1e-5 ||
+      (flex>0 && (this.velocity.lengthSq()>1e-6 || this.nextVelocity.lengthSq()>0)));
     const z=air*this.lift;
     const distance=Math.max(.25,camera.position.z-this.pos.z);
     this.face.position.copy(this.pos).lerp(camera.position,z/distance);

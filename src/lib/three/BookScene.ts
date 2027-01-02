@@ -87,7 +87,10 @@ export class BookScene {
   private tabRails = new Map<-1 | 1, HTMLElement>();
   private annotations: Annotation[] = [];
   private raycaster = new THREE.Raycaster();
-  private clock = new THREE.Timer();
+  private lastFrame?: number;
+  private suspended = false;
+  private disposed = false;
+  private contextLost = false;
   private raf = 0;
   private time = 0;
   private open = 0;
@@ -140,6 +143,10 @@ export class BookScene {
   private linePath = document.createElementNS("http://www.w3.org/2000/svg", "path");
   private lastTap?: { time: number; page: number; x: number; y: number };
 
+  dismissFan() {
+    if (this.objects?.fan) this.objects.layout();
+  }
+
   resetFocus() {
     if (this.zoomTarget <= 1.01) return false;
     this.zoomBy(0);
@@ -147,6 +154,7 @@ export class BookScene {
   }
 
   private smartZoom(h: Hit) {
+    this.invalidate();
     const region = this.store.zoomRegion(h.page, h.x, h.y);
     const w = this.host.clientWidth, height = this.host.clientHeight;
     const available = Math.max(height * .5, height - this.insets.top - this.insets.bottom);
@@ -180,6 +188,11 @@ export class BookScene {
     this.model = new BookModel(store.aspect, settings, info, artwork);
     this.world = new DeskWorld(surface, store.aspect, this.model.contact);
     const el = this.world.renderer.domElement;
+    this.world.bind(undefined, this.invalidate);
+    store.onVisibleChange = this.invalidate;
+    el.addEventListener("webglcontextlost", this.contextChanged);
+    el.addEventListener("webglcontextrestored", this.contextChanged);
+    document.addEventListener("visibilitychange", this.visibilityChanged);
     this.targetLine.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none";
     this.targetLine.setAttribute("aria-hidden", "true");
     this.linePath.setAttribute("fill", "none");
@@ -204,6 +217,7 @@ export class BookScene {
     el.addEventListener("pointermove", this.move);
     el.addEventListener("pointerup", this.up);
     el.addEventListener("pointerleave", () => {
+      if (lightEffects(this.settings).follow || this.marker.group.visible) this.invalidate();
       this.pointer.set(0, 0, 0.08);
       this.toolPointer = undefined;
       this.leaveCorner();
@@ -213,7 +227,6 @@ export class BookScene {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(surface);
     this.resize(true);
-    this.loop();
   }
 
   /* ---------- публичный API ---------- */
@@ -241,6 +254,7 @@ export class BookScene {
   }
 
   applySettings(s: Settings) {
+    this.invalidate();
     this.world.renderer.shadowMap.needsUpdate = true;
     if (s.reducedMotion && !this.settings.reducedMotion) this.finishAll();
     if (this.preview && this.settings.paper !== s.paper) this.cancelPreview();
@@ -288,6 +302,7 @@ export class BookScene {
   }
 
   setTool(tool: Tool, color: string, width: number) {
+    this.invalidate();
     if (tool !== "hand") this.cancelPreview();
     if (this.tool !== tool) this.cancelInk();
     this.tool = tool;
@@ -298,15 +313,15 @@ export class BookScene {
   }
 
   setReading(active: boolean) {
+    this.suspended = active;
     if (active) {
       this.toolPointer = undefined;
       this.cancelInk();
       this.finishAll();
       this.gesture = null;
       this.pointers.clear();
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
-    } else if (!this.raf) this.loop();
+      this.stop();
+    } else this.invalidate();
   }
 
   setAnnotations(list: Annotation[]) {
@@ -323,7 +338,9 @@ export class BookScene {
 
   /** Место, занятое панелями интерфейса: книга вписывается между ними. */
   setInsets(top: number, bottom: number) {
+    if (this.insets.top === top && this.insets.bottom === bottom) return;
     this.insets = { top, bottom };
+    this.invalidate();
   }
 
   private focusZoom(x: number, y: number) {
@@ -373,7 +390,9 @@ export class BookScene {
     this.world.setVolume(store.aspect, next.contact);
     this.objects!.height = store.aspect;
     this.events = events;
+    this.store.onVisibleChange = undefined;
     this.store = store;
+    store.onVisibleChange = this.invalidate;
     store.maxAnisotropy = this.world.renderer.capabilities.getMaxAnisotropy();
     const preview = desk.previews.get(id);
     if (preview?.page === page) store.setSpreadPreview(page,preview.image);
@@ -394,14 +413,13 @@ export class BookScene {
     this.showPages();
     this.reportSpread(page);
     this.switching = false;
-    this.raf = requestAnimationFrame(this.loop);
+    this.invalidate();
   }
 
   private switchSpread(desk: DeskSession, lastPage?: number) {
     if (this.switching) return;
     this.switching = true;
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.stop();
     this.finishAll();
     this.cancelInk();
     this.gesture = null;
@@ -425,13 +443,13 @@ export class BookScene {
       this.previewMaps.push(texture);
       leaf.material.map = texture;
     }
-    this.world.render(true);
+    if (!this.suspended && !this.contextLost && !document.hidden) this.world.render(true);
   }
 
   attachDesk(desk: DeskSession, id: string) {
     this.bookId = id;
-    this.world.bind(desk);
-    this.notebook = new AcademicNotebook(desk,this.world);
+    this.world.bind(desk, this.invalidate);
+    this.notebook = new AcademicNotebook(desk,this.world,this.invalidate);
     const objects = this.objects = new DeskObjects(desk,this.world,this.active,this.model.PH);
     const deskView = () => this.overview && !desk.detail
       ? { x: this.pan.x, y: this.pan.y, zoom: this.zoom } : undefined;
@@ -449,9 +467,10 @@ export class BookScene {
         this.updateCamera(1);
         this.world.camera.updateMatrixWorld();
         this.notebook?.tick(0,true,!!this.settings.reducedMotion);
-      });
+      },this.invalidate);
     let last = desk.initial;
     const update = () => {
+      this.invalidate();
       const state = desk.initial;
       if (this.onClosed) return;
       if (state.book?.id !== this.bookId) {
@@ -500,6 +519,7 @@ export class BookScene {
 
   // Keep the physical book (including any sheet in flight) mounted while framing it.
   frameDesk(camera: Camera | null, instant = false) {
+    this.invalidate();
     if(camera && this.world.desk.morning && this.objects){
       camera=this.constrainView(!this.overview ? this.entryView(this.objects.session) : camera);
     }
@@ -509,6 +529,7 @@ export class BookScene {
       this.pan.x += sign*origin.x;
       this.pan.y += sign*origin.y;
     }
+    this.world.renderer.shadowMap.needsUpdate = true;
     this.objects?.show(!!camera);
     this.overview = camera;
     this.zoomPivot = undefined;
@@ -528,6 +549,7 @@ export class BookScene {
   }
 
   restoreViewport(camera: { zoom: number; x: number; y: number }) {
+    this.invalidate();
     this.zoomPivot = undefined;
     this.zoom = this.zoomTarget = camera.zoom;
     this.panTarget.set(clamp(camera.x, -1, 1), clamp(camera.y, -this.model.PH / 2, this.model.PH / 2));
@@ -535,6 +557,7 @@ export class BookScene {
   }
 
   zoomBy(f: number) {
+    this.invalidate();
     if (this.marking() || (this.overview && (this.gesture || this.turning))) return;
     this.leaveCorner();
     this.zoomPivot = undefined;
@@ -567,6 +590,7 @@ export class BookScene {
   }
 
   goTo(page: number, instant = false) {
+    this.invalidate();
     this.cancelInk();
     page = clamp(Math.round(page), 1, this.store.count);
     const target = this.spreadOf(page);
@@ -604,7 +628,13 @@ export class BookScene {
   }
 
   dispose() {
-    cancelAnimationFrame(this.raf);
+    this.disposed = true;
+    this.stop();
+    this.store.onVisibleChange = undefined;
+    document.removeEventListener("visibilitychange", this.visibilityChanged);
+    const el = this.world.renderer.domElement;
+    el.removeEventListener("webglcontextlost", this.contextChanged);
+    el.removeEventListener("webglcontextrestored", this.contextChanged);
     this.cancelInk();
     this.unsubscribe?.();
     this.objects?.dispose();
@@ -635,12 +665,14 @@ export class BookScene {
       if (dir > 0 && !this.focusRight) {
         this.cancelPreview();
         this.focusRight = true;
+        this.invalidate();
         this.reportSpread();
         return;
       }
       if (dir < 0 && this.focusRight && this.spread > 0) {
         this.cancelPreview();
         this.focusRight = false;
+        this.invalidate();
         this.reportSpread();
         return;
       }
@@ -783,6 +815,7 @@ export class BookScene {
 
   private leaveCorner = () => {
     this.targetLine.style.display = "none";
+    if (this.liftTarget) this.invalidate();
     this.liftTarget = 0;
   };
 
@@ -812,6 +845,7 @@ export class BookScene {
       this.showPages();
     }
     const corner = 1 - THREE.MathUtils.smoothstep(Math.min(hit.y, 1 - hit.y) * this.model.PH, 0, 0.33);
+    this.invalidate();
     this.gripTarget = (1 - 2 * hit.y) ** 3;
     if (this.preview.cornerLift === 0) this.preview.grip = this.gripTarget;
     this.liftTarget = (0.13 + 0.59 * corner) * (1 - THREE.MathUtils.smoothstep(distance, 0.01, TURN_EDGE));
@@ -887,7 +921,10 @@ export class BookScene {
         if (sh.to === sh.from) sh.cornerLift *= Math.exp(-10 * dt);
       }
       if (sh.mode === "auto") sh.vel = (sh.t - before) / Math.max(dt, 0.001);
-      if (sh.mode === "drag") sh.vel *= Math.exp(-dt * 10);
+      if (sh.mode === "drag") {
+        sh.vel *= Math.exp(-dt * 10);
+        if (Math.abs(sh.vel) < .001) sh.vel = 0;
+      }
       if (!sh.rustled && Math.abs(sh.t - sh.from) > 0.035) {
         sh.rustled = true;
         playFlip(1 / Math.sqrt(this.sheets.length));
@@ -977,6 +1014,7 @@ export class BookScene {
   }
 
   private showPages() {
+    this.invalidate();
     const set = (m: THREE.MeshStandardMaterial, n: number) => {
       const t = this.store.texture(n);
       if (m.map !== t) {
@@ -1020,6 +1058,7 @@ export class BookScene {
   /* ---------- кадр ---------- */
 
   private resize(initial = false) {
+    this.invalidate();
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
     this.cancelInk();
@@ -1033,14 +1072,39 @@ export class BookScene {
       this.cancelPreview();
       this.single = single;
       // A hidden scene must not change reading progress on rotation or fullscreen.
-      if (initial || this.raf) this.reportSpread();
+      if (initial || this.visible) this.reportSpread();
     }
   }
 
-  private loop = () => {
-    this.raf = requestAnimationFrame(this.loop);
-    this.clock.update();
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+  private get visible() {
+    return !this.disposed && !this.suspended && !this.switching && !this.contextLost && !document.hidden;
+  }
+
+  private stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.lastFrame = undefined;
+  }
+
+  private visibilityChanged = () => {
+    if (this.visible) this.invalidate();
+    else this.stop();
+  };
+
+  private contextChanged = (event: Event) => {
+    this.contextLost = event.type === "webglcontextlost";
+    this.visibilityChanged();
+  };
+
+  private invalidate = () => {
+    if (this.visible && !this.raf) this.raf = requestAnimationFrame(this.loop);
+  };
+
+  private loop = (now: number) => {
+    this.raf = 0;
+    if (!this.visible) return;
+    // An idle interval is not part of the next animation.
+    const dt = this.lastFrame === undefined ? 0 : Math.min((now - this.lastFrame) / 1000, .05);
     this.time += dt;
 
     // открытие обложки
@@ -1065,7 +1129,7 @@ export class BookScene {
     this.model.contact.position.y = this.active.position.y;
     this.model.book.rotation.z = (1 - o) * -0.08 + (this.world.desk.morning && this.overview ? .028*o : 0);
 
-    if (this.sheets.length) this.world.renderer.shadowMap.needsUpdate = true;
+    if (this.sheets.length || o !== this.opening) this.world.renderer.shadowMap.needsUpdate = true;
     const previewChanged = this.updatePreview(dt);
     this.updateSheets(dt);
     const stacks = pageStacks(this.store.count, this.spread, this.sheets, this.preview?.dir);
@@ -1112,23 +1176,34 @@ export class BookScene {
     this.notebook?.tick(dt,!!this.overview,!!this.settings.reducedMotion);
     this.cards?.tick(!!this.overview && !detail);
     if(this.overview && !detail) this.objects?.tickFan(dt,!!this.settings.reducedMotion);
-    this.world.render(!!this.overview);
-    if (this.overview && !detail) this.objects?.visiblePages(this.time);
+    if (this.open !== this.openTarget || previewChanged || this.notebook?.animating ||
+        this.sheets.some(sh => sh.mode !== "drag" || sh.vel !== 0)) this.invalidate();
+    if (!this.visible) return;
+    this.world.render(!!this.overview, !this.raf);
+    if (this.overview && !detail) this.objects?.visiblePages(this.time, !this.raf);
+    this.lastFrame = this.raf ? now : undefined;
     if (!detail) this.positionTabs();
   };
 
   private updateCamera(dt: number) {
     const k = this.settings.reducedMotion ? 1 : Math.min(1, dt * 7);
     const single = this.single;
-    this.zoom += (this.zoomTarget - this.zoom) * k;
-    this.pan.lerp(this.panTarget, k);
+    const approach = (current: number, target: number, blend = k, epsilon = .00001) => {
+      const next = current + (target - current) * blend;
+      if (Math.abs(target - next) < epsilon) return target;
+      this.invalidate();
+      return next;
+    };
+    this.zoom = approach(this.zoom, this.zoomTarget);
+    this.pan.x = approach(this.pan.x, this.panTarget.x);
+    this.pan.y = approach(this.pan.y, this.panTarget.y);
     const fx = single && !this.overview ? (this.focusRight ? 0.49 : -0.49) + gutterX(this.thL, this.thR, this.opening) : 0;
-    this.focusX += (fx - this.focusX) * (this.settings.reducedMotion ? 1 : Math.min(1, dt * 4.5));
+    this.focusX = approach(this.focusX, fx, this.settings.reducedMotion ? 1 : Math.min(1, dt * 4.5));
     const tan = Math.tan(THREE.MathUtils.degToRad(this.world.camera.fov / 2));
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
-    this.insetNow.top += (this.insets.top - this.insetNow.top) * k;
-    this.insetNow.bottom += (this.insets.bottom - this.insetNow.bottom) * k;
+    this.insetNow.top = approach(this.insetNow.top, this.insets.top, k, .01);
+    this.insetNow.bottom = approach(this.insetNow.bottom, this.insets.bottom, k, .01);
     const usable = Math.max(0.5, (h - this.insetNow.top - this.insetNow.bottom) / h);
     // смещаем кадр, чтобы центр книги оказался в свободной области
     // Keep depth precision between the endpaper and its lining at desk scale.
@@ -1184,6 +1259,8 @@ export class BookScene {
   private updateLight(dt: number) {
     const l = LIGHTS[this.settings.light];
     const { follow, flicker } = lightEffects(this.settings);
+    // Firelight changes the light on the paper even when the candle mesh is hidden.
+    if (flicker) this.invalidate();
     const t = flicker ? this.time : 0;
     const flick = flicker
       ? 1 + flicker * (Math.sin(t * 11) * 0.035 + Math.sin(t * 23.7) * 0.025 + Math.sin(t * 5.3) * 0.04)
@@ -1203,6 +1280,7 @@ export class BookScene {
       const blend = this.settings.reducedMotion || !this.time ? 1 : 1 - Math.exp(-dt * (follow ? 11 : 5));
       this.world.lamp.position.lerp(target, blend);
       axis.lerp(aim, blend);
+      if (blend < 1) this.invalidate();
       this.world.renderer.shadowMap.needsUpdate = true;
     }
     if (this.world.candle.group.visible) this.world.candle.flicker(t, flick);
@@ -1234,6 +1312,7 @@ export class BookScene {
         surface.addScaledVector(this.raycaster.ray.direction, -(pressed ? 0.004 : 0.02) * scale);
         if (Math.abs(dx) + Math.abs(dz) > 0.001 || marker.position.distanceToSquared(surface) > 1e-8 ||
             Math.abs(marker.scale.x - scale) > 0.0001) {
+          if (blend < 1) this.invalidate();
           marker.rotation.z += dz * blend;
           marker.rotation.x += dx * blend;
           marker.scale.setScalar(scale);
@@ -1416,6 +1495,7 @@ export class BookScene {
   }
 
   private down = (e: PointerEvent) => {
+    this.invalidate();
     if(this.objects?.fan) return this.objects.fan.pointer(e);
     if (this.overview && (this.pointers.size || this.objects?.dragging || this.objects?.session.blocked)) return;
     if (this.world.morning?.busy) return;
@@ -1528,6 +1608,8 @@ export class BookScene {
   };
 
   private move = (e: PointerEvent) => {
+    if (this.gesture || this.tool === "highlight" || lightEffects(this.settings).follow || this.notebook?.busy)
+      this.invalidate();
     if(this.objects?.fan) return this.objects.fan.pointer(e);
     if (this.world.morning?.busy || (this.tool==="hand" && !this.pointers.size && !this.cards?.busy &&
         !this.notebook?.busy && !this.objects?.dragging && this.world.morning?.group.visible)) {
@@ -1704,6 +1786,7 @@ export class BookScene {
   }
 
   private up = (e: PointerEvent) => {
+    this.invalidate();
     if(this.objects?.fan) return this.objects.fan.pointer(e);
     if (this.world.morning?.up(e)) return;
     if (this.cards?.up(e)) return;
@@ -1797,6 +1880,7 @@ export class BookScene {
   }
 
   private wheel = (e: WheelEvent) => {
+    this.invalidate();
     if(this.objects?.fan) return this.objects.fan.wheel(e);
     if (this.cards?.busy || this.world.morning?.busy) { e.preventDefault();return; }
     if (this.objects?.session.detail || this.notebook?.busy || this.notebook?.hit(e)) { e.preventDefault(); return; }

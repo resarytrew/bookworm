@@ -113,13 +113,13 @@ The interface is available in English, French, German, Italian, Russian and Span
 
 All three ZIPs include the 3D reader, research desks, offline OCR and encrypted library backups. Extract your ZIP at the root of an HTTPS site. For a subdirectory or your own sync service, see the [deployment guide](docs/development.md#deployment).
 
-| Edition and when to choose it | OPDS & Open Library | GitHub version checks | Download v2.0.0 |
+| Edition and when to choose it | OPDS & Open Library | GitHub version checks | Download v2.0.1 |
 | --- | :---: | :---: | --- |
-| **Standard** · Keep catalogs and let readers check for new releases from the app. | Included | Manual + optional auto | [Standard ZIP](https://github.com/resarytrew/bookworm/releases/download/v2.0.0/bookworm-v2.0.0-static-root.zip) |
-| **No Checks** · Keep catalogs and manage releases yourself. | Included | Disabled | [No Checks ZIP](https://github.com/resarytrew/bookworm/releases/download/v2.0.0/bookworm-v2.0.0-no-checks-static-root.zip) |
-| **Private** · Work from your own files and leave out online catalogs and metadata lookup. | Omitted | Disabled | [Private ZIP](https://github.com/resarytrew/bookworm/releases/download/v2.0.0/bookworm-v2.0.0-private-static-root.zip) |
+| **Standard** · Keep catalogs and let readers check for new releases from the app. | Included | Manual + optional auto | [Standard ZIP](https://github.com/resarytrew/bookworm/releases/download/v2.0.1/bookworm-v2.0.1-static-root.zip) |
+| **No Checks** · Keep catalogs and manage releases yourself. | Included | Disabled | [No Checks ZIP](https://github.com/resarytrew/bookworm/releases/download/v2.0.1/bookworm-v2.0.1-no-checks-static-root.zip) |
+| **Private** · Work from your own files and leave out online catalogs and metadata lookup. | Omitted | Disabled | [Private ZIP](https://github.com/resarytrew/bookworm/releases/download/v2.0.1/bookworm-v2.0.1-private-static-root.zip) |
 
-[Latest release and downloads](https://github.com/resarytrew/bookworm/releases/latest) · [What’s new in 2.0](docs/releases/v2.0.0.md)
+[Latest release and downloads](https://github.com/resarytrew/bookworm/releases/latest) · [What’s new in 2.0.1](docs/releases/v2.0.1.md)
 
 ## Privacy by default
 

@@ -525,7 +525,10 @@ async function remoteTest() {
 }
 
 try {
-  if (process.env.BOOKWORM_DESK_TEST) {
+  if (process.env.BOOKWORM_RENDER_TEST) {
+    const { testRendering } = await import("./render.mjs");
+    await testRendering(await staticProfile());
+  } else if (process.env.BOOKWORM_DESK_TEST) {
     const { testDesk, testDeskSwitch, testMorningTools } = await import("./desk.mjs");
     if (process.env.BOOKWORM_DESK_TEST !== "server") {
       await testDesk(await staticProfile());

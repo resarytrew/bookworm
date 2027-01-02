@@ -21,7 +21,7 @@ export class DeskWorld {
   readonly desk = deskMaterial(()=>this.morning?.paint.tile);
   morning?: MorningDesk;
   private session?:DeskSession;
-  private invalidate?:()=>void;
+  invalidate?:()=>void;
   bind(session?:DeskSession,invalidate?:()=>void) {
     this.session=session;
     this.invalidate=invalidate;
@@ -29,7 +29,7 @@ export class DeskWorld {
   }
   configure(settings:Settings,loaded?:()=>void) {
     if(this.desk.morning && settings.deskSkin!=="morning") this.morning?.paint.release();
-    this.desk.update(settings,loaded);
+    this.desk.update(settings,loaded ?? this.invalidate);
     if (this.desk.morning && !this.morning) {
       this.morning=new MorningDesk(this.renderer,this.camera,()=>this.warming);
       this.morning.bind(this.session,this.invalidate);
@@ -137,7 +137,7 @@ export class DeskWorld {
     else this.renderer.render(this.scene,camera);
   }
 
-  render(overview:boolean) {
+  render(overview:boolean, final = true) {
     const {scene,view:camera,renderer,mirror,reflection,surface,desk}=this;
     if(this.retryPrograms){
       this.retryPrograms=false;
@@ -171,7 +171,7 @@ export class DeskWorld {
     this.dirty ||= renderer.shadowMap.needsUpdate || !overview ||
       !camera.matrixWorld.equals(this.lastView) || !camera.projectionMatrix.equals(mirror.projectionMatrix);
     const now=performance.now();
-    if (overview && this.dirty && (now-this.lastFrame>33 || !this.lastFrame)) {
+    if (overview && (final || (this.dirty && (now-this.lastFrame>33 || !this.lastFrame)))) {
       this.lastFrame=now;
       this.dirty=false;
       this.lastView.copy(camera.matrixWorld);
@@ -182,18 +182,20 @@ export class DeskWorld {
       mirror.position.z=2*(surface.position.z+surface.parent!.position.z)-camera.position.z;
       mirror.rotation.set(-camera.rotation.x,Math.PI,0);
       const shadow=renderer.shadowMap.needsUpdate;
-      renderer.shadowMap.needsUpdate=false;
+      // The last reflection must see the settled shadows, even after context loss.
+      renderer.shadowMap.needsUpdate=final && shadow;
       surface.visible=false;
       renderer.setRenderTarget(reflection);
       try { renderer.render(scene,mirror); }
       finally {
         renderer.setRenderTarget(null);
         surface.visible=true;
-        renderer.shadowMap.needsUpdate=shadow;
+        if (!final) renderer.shadowMap.needsUpdate=shadow;
       }
     }
     desk.reflection(overview?reflection.texture:null);
     renderer.render(scene,camera);
+    if (this.retryPrograms) this.invalidate?.();
   }
 
   private finishWarmup() {
@@ -319,11 +321,11 @@ export function emptyDesk(host: HTMLElement, settings: Settings,session:DeskSess
     lamp.target.position.set(x,y,0);
     desk.overview(zoom,x,y);
     world.frameNotebook(session?.detail,state?.notebook?.x,state?.notebook?.y);
-    pad?.tick(Math.min(.04,(time-last)/1000),true,!!settings.reducedMotion);
-    last=time;
+    pad?.tick(last ? Math.min(.04,(time-last)/1000) : 0,true,!!settings.reducedMotion);
     cards?.tick(!session?.detail);
-    world.render(!!pad?.visible || !!state?.cards?.length);
     if (pad?.animating) invalidate();
+    world.render(!!pad?.visible || !!state?.cards?.length, !raf);
+    last=raf ? time : 0;
   }
   function paint() {
     const w = host.clientWidth || 1, h = host.clientHeight || 1;
