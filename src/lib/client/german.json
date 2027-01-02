@@ -1,4 +1,10 @@
 {
+  "Сменить сторону": "Seite wechseln",
+  "Замер идёт…": "Messung läuft…",
+  "Замерить 10 с": "10 s messen",
+  "Замер прерван. Оставьте вкладку активной.": "Unterbrochen. Tab aktiv lassen.",
+  "Скопируйте результат": "Ergebnis kopieren",
+  "Копировать результат": "Ergebnis kopieren",
   "Добавлено столов: {0}": "Hinzugefügte Schreibtische: {0}",
   "Добавить столы из архива. Отличающиеся версии сохранятся отдельно.": "Schreibtische importieren. Abweichende Versionen werden separat gespeichert.",
   "Жёлтый": "Gelb",

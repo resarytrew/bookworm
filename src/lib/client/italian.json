@@ -1,4 +1,10 @@
 {
+  "Сменить сторону": "Cambia lato",
+  "Замер идёт…": "Misurazione…",
+  "Замерить 10 с": "Misura per 10 s",
+  "Замер прерван. Оставьте вкладку активной.": "Misurazione interrotta. Mantieni attiva la scheda.",
+  "Скопируйте результат": "Copia il risultato",
+  "Копировать результат": "Copia risultato",
   "Добавлено столов: {0}": "Scrivanie aggiunte: {0}",
   "Добавить столы из архива. Отличающиеся версии сохранятся отдельно.": "Importa le scrivanie dall’archivio. Le versioni diverse vengono salvate separatamente.",
   "Жёлтый": "Giallo",
