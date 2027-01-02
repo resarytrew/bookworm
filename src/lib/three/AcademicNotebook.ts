@@ -326,6 +326,7 @@ export class AcademicNotebook {
   }
   // Wait for the pointer to settle on a row before reflowing a full sheet.
   // The temporary gap is purely visual and is never saved in the notebook.
+  get previewPending() { return !!this.preview && !this.preview.drawn; }
   previewText(c:Citation,target?:{parts:CitationPart[]}) {
     const pad=this.desk.initial.notebook;
     if (!this.model || !pad || this.flip || !this.visible) {

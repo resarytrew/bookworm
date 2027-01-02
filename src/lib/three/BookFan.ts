@@ -65,7 +65,12 @@ export class BookFan {
     this.canvas.addEventListener("pointerleave",this.leave);
   }
 
-  private leave=()=>{this.hot=undefined;};
+  private leave=()=>{this.highlight(undefined);};
+  private highlight(id?:string) {
+    if (this.hot===id) return;
+    this.hot=id;
+    this.world.invalidate?.();
+  }
   private key=(e:KeyboardEvent)=>{
     if(this.closing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") ||
         (e.target instanceof Element && e.target.closest("textarea,input,[contenteditable]"))) return;
@@ -74,7 +79,7 @@ export class BookFan {
     else if(e.key==="ArrowLeft" || e.key==="ArrowRight"){
       const i=this.bindings.findIndex(v=>v.id===this.hot);
       const n=this.bindings.length,dir=e.key==="ArrowLeft"?-1:1;
-      this.hot=this.bindings[i<0 ? (dir===1?0:n-1) : (i+dir+n)%n].id;
+      this.highlight(this.bindings[i<0 ? (dir===1?0:n-1) : (i+dir+n)%n].id);
     } else if(e.key==="Enter" && this.hot) this.choose(this.hot);
     else return;
     e.preventDefault();
@@ -96,6 +101,7 @@ export class BookFan {
   close(){
     this.next=undefined;
     this.closing=true;
+    this.world.invalidate?.();
     this.hot=undefined;
     this.canvas.style.cursor="default";
   }
@@ -112,7 +118,7 @@ export class BookFan {
     if(this.closing) return;
     const target=this.hit(e);
     if(e.type==="pointermove"){
-      this.hot=typeof target==="string"?target:undefined;
+      this.highlight(typeof target==="string"?target:undefined);
       this.canvas.style.cursor=target===undefined?"default":"pointer";
     } else if(e.type==="pointerdown" && !e.button) {
       this.pressed={id:e.pointerId,x:e.clientX,y:e.clientY,target};
@@ -148,11 +154,13 @@ export class BookFan {
     const {camera,renderer}=this.world;
     const layout=fanLayout(this.bindings.length,camera.aspect,this.pages>1);
     let moving=old!==this.progress;
+    let pending=this.progress!==(this.closing?0:1);
     this.bindings.forEach(({id,group,face,shadow,seat},i)=>{
       const item=this.bindings[i];
       const target=this.hot===id?1:0;
-      const hover=reduced?target:THREE.MathUtils.damp(item.hover,target,17,dt);
-      moving ||= Math.abs(hover-item.hover)>.0001;
+      const hover=reduced || Math.abs(item.hover-target)<.0001?target:THREE.MathUtils.damp(item.hover,target,17,dt);
+      moving ||= hover!==item.hover;
+      pending ||= hover!==target;
       item.hover=hover;
       const t=smooth((this.progress-.022*i)/.855);
       const p=layout[i];
@@ -181,6 +189,7 @@ export class BookFan {
       arrow.scale.setScalar(this.point(0,0,1.1).distanceTo(this.point(0,.084,1.1)));
       arrow.updateMatrixWorld(true);
     });
+    if(pending) this.world.invalidate?.();
     if(moving) renderer.shadowMap.needsUpdate=true;
     return this.closing && this.progress===0;
   }
