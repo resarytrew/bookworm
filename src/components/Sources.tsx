@@ -4,7 +4,6 @@ import { privateEdition } from "@/lib/client/privacy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, FolderOpen, LibraryBig, Link2Off, RefreshCw, Rss } from "lucide-react";
 import { useLanguage } from "@/lib/client/i18n";
-import { isStatic } from "@/lib/client/api";
 import type { ImportItem } from "@/lib/client/importBooks";
 import { basicAccess, catalogUrl, readCatalog, type Catalog } from "@/lib/client/opds";
 import { listSources, pickFolder, saveSource, scanFolder, unlink, type Folder, type Source } from "@/lib/client/sources";
@@ -69,7 +68,6 @@ export function useSources() {
 }
 
 type Start = (files: ImportItem[]) => void;
-const zlibRoot = process.env.NEXT_PUBLIC_BOOKWORM_PRIVATE === "true" ? "" : "http://127.0.0.1:8080/";
 function Candidates({ items, start }: { items: ImportItem[]; start: Start }) {
   const { tr } = useLanguage();
   const [query, setQuery] = useState("");
@@ -130,17 +128,6 @@ export default function Sources({ sources, start }: { sources: ReturnType<typeof
   const session = useRef<{ id: string; access?: ReturnType<typeof basicAccess> }>({ id: "" });
   const [address, setAddress] = useState("");
   const [calibre, setCalibre] = useState(false);
-  const [available, setAvailable] = useState(false);
-  const [zlib, setZlib] = useState(false);
-  const [search, setSearch] = useState("");
-  useEffect(() => {
-    if (process.env.NEXT_PUBLIC_BOOKWORM_STATIC === "true" || isStatic) return;
-    const controller = new AbortController();
-    void fetch("/api/zlibrary", { mode: "same-origin", redirect: "error", signal: controller.signal, cache: "no-store" })
-      .then(res => res.ok && res.json()).then(data => setAvailable(data?.enabled === true))
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
   const [selected, setSelected] = useState("");
   const [catalog, setCatalog] = useState<Catalog>();
   const [trail, setTrail] = useState<string[]>([]);
@@ -167,14 +154,12 @@ export default function Sources({ sources, start }: { sources: ReturnType<typeof
       const controller = pending.current = new AbortController();
       if (privateEdition) return;
       const href = catalogUrl(url, save && calibre);
-      if (!zlib && history.length && new URL(history.at(-1)!).origin !== new URL(href).origin &&
+      if (history.length && new URL(history.at(-1)!).origin !== new URL(href).origin &&
           !confirm(tr("Разрешить загрузку с другого сайта {0}? Он увидит ваш IP и адрес приложения.", new URL(href).origin))) return;
       const saved = sources.links.find(s => s.kind === "opds" && s.url === href);
       if (!history.length) {
-        if (!save && !zlib) setAddress(href);
-        session.current = zlib
-          ? { id: "zlibrary", access: { ...basicAccess(href, "zlib", password)!, zlibrary: true } }
-          : { id: saved?.id ?? newRevision(), access: save ? basicAccess(href, username, password) : undefined };
+        if (!save) setAddress(href);
+        session.current = { id: saved?.id ?? newRevision(), access: save ? basicAccess(href, username, password) : undefined };
       }
       const { id, access } = session.current;
       const page = await readCatalog(href, controller.signal, id, access);
@@ -211,7 +196,7 @@ export default function Sources({ sources, start }: { sources: ReturnType<typeof
     if (trail.length) open(trail[trail.length - 1], trail.slice(0, -1));
     else {
       session.current = { id: "" };
-      setZlib(false); setSearch(""); setPassword(""); setCatalog(undefined); setSelected(""); setError("");
+      setPassword(""); setCatalog(undefined); setSelected(""); setError("");
     }
   };
   const row = "flex w-full min-w-0 cursor-pointer items-center gap-2 py-2 text-left hover:text-[#ebd4a1]";
@@ -219,31 +204,10 @@ export default function Sources({ sources, start }: { sources: ReturnType<typeof
     {(error || sources.error) && <p role="alert" className="break-words text-red-200">{error || sources.error}</p>}
     {busy && <p role="status" className="text-[#ebd4a1]">{tr("Подключение…")}</p>}
     <fieldset disabled={busy} className="min-w-0 space-y-3">
-      {catalog || folder || zlib ? <>
+      {catalog || folder ? <>
         <button className={row} onClick={back}><ArrowLeft size={18} />
-          <strong className="truncate">{catalog?.title || folder?.name || "Z-Library"}</strong>
+          <strong className="truncate">{catalog?.title || folder?.name}</strong>
         </button>
-        {zlib && !catalog && <form className="space-y-2" onSubmit={e => {
-          e.preventDefault(); open(zlibRoot, []);
-        }}>
-          <label className="block">{tr("Пароль каталога zlib opds")}
-            <input className="field mt-2" type="password" autoComplete="off" required maxLength={1024}
-              value={password} onChange={e => setPassword(e.target.value)} />
-          </label>
-          <button className="btn-gold w-full">{tr("Подключить")}</button>
-        </form>}
-        {zlib && catalog && <>
-          <form className="flex gap-2" onSubmit={e => {
-            e.preventDefault();
-            if (search.trim()) open(zlibRoot + "search?" + new URLSearchParams({ q: search.trim() }), [zlibRoot]);
-          }}>
-            <input className="field min-w-0" type="search" required maxLength={256}
-              placeholder={tr("Название или автор") + ", ISBN"} aria-label={tr("Поиск")}
-              value={search} onChange={e => setSearch(e.target.value)} />
-            <button className="btn-gold" disabled={!search.trim()}>{tr("Поиск")}</button>
-          </form>
-          <p className="text-xs text-white/65">{tr("Скачивания расходуют дневной лимит Z-Library.")}</p>
-        </>}
         {catalog && <>
           <div className="thin-scroll max-h-[34dvh] overflow-auto">
             {catalog.navigation.map((l, i) => <button key={i} className={row + " border-t border-white/10"}
@@ -271,12 +235,6 @@ export default function Sources({ sources, start }: { sources: ReturnType<typeof
           {result?.items && (result.items.length ? <Candidates items={result.items} start={start} /> : <p>{tr("Новых книг нет")}</p>)}
         </>}
       </> : <>
-        {available && <button className={row + " border-b border-white/10"} onClick={() => {
-          setPassword(""); setError(""); setZlib(true);
-        }}>
-          <LibraryBig size={18} className="text-[#ebd4a1]" />
-          <strong className="flex-1">Z-Library</strong><ChevronRight size={16} />
-        </button>}
         {sources.links.filter(s => !privateEdition || s.kind !== "opds").map(source => {
           const state = sources.results[source.id];
           const Icon = source.kind === "opds" ? Rss : source.kind === "calibre" ? LibraryBig : FolderOpen;

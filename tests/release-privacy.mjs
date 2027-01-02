@@ -47,7 +47,7 @@ for (const [path, data] of files) {
     const text = strFromU8(data);
     if (/\.m?js$/.test(path)) {
       assert.doesNotMatch(text, /firestore\.googleapis\.com|bookworm-sync-4ffc308|cleardot\.gif/, path);
-      if (privateEdition) assert.doesNotMatch(text, /openlibrary\.org|api\.github\.com|\/api\/(?:sync-key|books|zlibrary)|opds-spec\.org|127\.0\.0\.1:8080/, path);
+      if (privateEdition) assert.doesNotMatch(text, /openlibrary\.org|api\.github\.com|\/api\/(?:sync-key|books)|opds-spec\.org|127\.0\.0\.1:8080/, path);
     }
     assert.doesNotMatch(text, /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:ghp_|github_pat_)[a-zA-Z0-9_]{30,}|postgres(?:ql)?:\/\/[^\s/]+:[^\s/]+@|[A-Z]:\\+Users\\+/i, path);
   }
