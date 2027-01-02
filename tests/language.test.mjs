@@ -5,7 +5,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import english from "../src/lib/client/english.json" with { type: "json" };
 
-for (const name of ["english", "spanish", "german", "italian", "french"]) {
+for (const name of ["english", "spanish", "german", "italian", "french", "chinese-simplified", "chinese-traditional"]) {
   test(`${name} messages are complete and preserve placeholders and spacing`, () => {
     const messages = JSON.parse(readFileSync(new URL(`../src/lib/client/${name}.json`, import.meta.url), "utf8"));
     assert.deepEqual(Object.keys(messages).sort(), Object.keys(english).sort());

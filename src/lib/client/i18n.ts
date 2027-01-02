@@ -6,6 +6,8 @@ import spanish from "./spanish.json";
 import german from "./german.json";
 import italian from "./italian.json";
 import french from "./french.json";
+import chineseSimplified from "./chinese-simplified.json";
+import chineseTraditional from "./chinese-traditional.json";
 
 export const languages = {
   en: "English",
@@ -14,10 +16,21 @@ export const languages = {
   de: "Deutsch",
   it: "Italiano",
   fr: "Français",
+  "zh-CN": "简体中文",
+  "zh-TW": "繁體中文",
 };
 export type Language = keyof typeof languages;
 export function isLanguage(value: string | null): value is Language {
   return value !== null && Object.hasOwn(languages, value);
+}
+export function matchLanguage(tag: string | null | undefined): Language | null {
+  if (!tag) return null;
+  const normalized = tag.trim().toLowerCase();
+  if (normalized === "zh" || normalized.startsWith("zh-")) {
+    return /^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(normalized) ? "zh-TW" : "zh-CN";
+  }
+  const base = normalized.split("-")[0];
+  return isLanguage(base) ? base : null;
 }
 export const DEFAULT_LANGUAGE: Language = "en";
 const preference = "bookworm.language";
@@ -29,8 +42,7 @@ function current(): Language {
   if (fallback) return fallback;
   try {
     const value = localStorage.getItem(preference);
-    const locale = navigator.language.split("-")[0].toLowerCase();
-    return isLanguage(value) ? value : isLanguage(locale) ? locale : DEFAULT_LANGUAGE;
+    return isLanguage(value) ? value : matchLanguage(navigator.language) ?? DEFAULT_LANGUAGE;
   }
   catch { return DEFAULT_LANGUAGE; }
 }
@@ -62,6 +74,8 @@ const translators = {
   de: translator(german, "1 Seite"),
   it: translator(italian, "1 pagina"),
   fr: translator(french, "1 page"),
+  "zh-CN": translator(chineseSimplified),
+  "zh-TW": translator(chineseTraditional),
 } satisfies Record<Language, ReturnType<typeof translator>>;
 export const translate = (text: string, ...args: (string | number)[]) => translators[current()](text, ...args);
 
