@@ -50,6 +50,8 @@ Follow a research question from the bookshelf to a quote card, into the notebook
 
 On a phone, choose **Open book** to read one book at a time. See [browser and display requirements](#requirements).
 
+To run the reader on an x86-64 NAS, follow the [Docker Compose preview guide](docs/docker.md).
+
 <p align="center">
   <a href="docs/images/research-shelf.jpg"><img src="docs/images/research-shelf.jpg" width="32%" alt="Choose a research paper from the 3D bookshelf."></a>
   <a href="docs/images/source-card.jpg"><img src="docs/images/source-card.jpg" width="32%" alt="Open a quote card and follow its source back to the cited page."></a>
